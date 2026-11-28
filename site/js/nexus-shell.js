@@ -1101,7 +1101,7 @@ var KXAPP;
         if (tabs && head && tabs.parentElement !== ins)
             head.insertAdjacentElement('afterend', tabs);
         if (items.length) {
-            let adm = (ins.querySelector(':scope > [data-ag-admin]') || ins.querySelector(':scope > details[data-hub-admin]'));
+            let adm = (ins.querySelector('[data-ag-admin]') || ins.querySelector('details[data-hub-admin]')); /* ONE administration section */
             if (!adm) {
                 adm = document.createElement('details');
                 adm.className = 'ins-section kx-hub-admin';
@@ -12062,10 +12062,17 @@ var KXAPP;
         if (ins.querySelector('[data-hub-admin]'))
             return;
         const head = ins.firstElementChild;
-        const adm = document.createElement('details');
+        const prevAdm = ins.querySelector('[data-ag-admin]'); /* N2.6b+ (visual pass): ONE administration section – reuse the one created by the hub layout instead of a second */
+        const adm = prevAdm || document.createElement('details');
         adm.className = 'ins-section kx-hub-admin';
         adm.dataset.hubAdmin = '1';
-        adm.innerHTML = `<summary>⚙ ${esc(TL('hubadmin.title'))}</summary>`;
+        if (!prevAdm)
+            adm.innerHTML = `<summary>⚙ ${esc(TL('hubadmin.title'))}</summary>`;
+        else {
+            const sm = adm.querySelector(':scope > summary');
+            if (sm)
+                sm.textContent = '⚙ ' + TL('hubadmin.title');
+        }
         const move = [];
         for (const c of Array.from(ins.children)) {
             if (c === first)
