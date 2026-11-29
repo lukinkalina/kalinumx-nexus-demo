@@ -1881,13 +1881,14 @@ var KXAPP;
             const P = S.prices;
             const meters = [['el', TL('en.m.el'), 'kWh'], ['water', TL('en.m.water'), 'm³'], ['gas', TL('en.m.gas'), 'm³']];
             const rows = (k) => S.readings.filter((r) => r.k === k).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-            const cost = (k, used) => k === 'water' ? { vodne: used * (+P.water.vodne || 0), stocne: used * (+P.water.stocne || 0) } : { total: used * (+(P[k]?.price) || 0) };
+            const cost = (k, used, days = 0) => { if (k === 'water')
+                return { vodne: used * (+P.water.vodne || 0), stocne: used * (+P.water.stocne || 0) }; const pr = P[k] || {}; const energy = used * ((+pr.price || 0) + (k === 'el' ? (+pr.dist || 0) : 0)); const fixed = (+pr.fixed || 0) * (days / 30.4375); return { total: energy + fixed, energy, fixed }; }; /* fixed monthly payments pro rata by the days between readings */
             box.innerHTML = `<details class="kx-pellets" data-en-prices><summary>💡 ${esc(TL('en.prices'))}</summary><div class="kx-pel-grid" data-keep-select>
           <label class="kx-lf"><span>${esc(TL('en.p.el'))}</span><input type="number" step="0.001" data-enp="el.price" value="${esc(String(P.el.price))}"></label>
-          <label class="kx-lf"><span>${esc(TL('en.p.elFixed'))}</span><input type="number" step="1" data-enp="el.fixed" value="${esc(String(P.el.fixed || 0))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.elDist'))}</span><input type="number" step="0.001" data-enp="el.dist" value="${esc(String(P.el.dist || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.elFixed'))}</span><input type="number" step="1" data-enp="el.fixed" value="${esc(String(P.el.fixed || 0))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.vodne'))}</span><input type="number" step="0.01" data-enp="water.vodne" value="${esc(String(P.water.vodne))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.stocne'))}</span><input type="number" step="0.01" data-enp="water.stocne" value="${esc(String(P.water.stocne))}"></label>
-          <label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label></div>
+          <label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gasFixed'))}</span><input type="number" step="1" data-enp="gas.fixed" value="${esc(String(P.gas.fixed || 0))}"></label></div>
           <small class="muted">ⓘ ${esc(TL('en.p.note'))}</small></details>
           <details class="kx-pellets" data-en-read open><summary>📟 ${esc(TL('en.read'))}</summary><div class="kx-pel-grid" data-keep-select>
           <label class="kx-lf"><span>${esc(TL('en.meter'))}</span><select data-enr="k">${meters.map(([k, l, u]) => `<option value="${k}">${esc(l)} (${u})</option>`).join('')}</select></label>
@@ -1902,9 +1903,10 @@ var KXAPP;
                 return `<div class="kx-en-meter"><b>${esc(l)}</b>${rs.map((r, i) => {
                     const prev = rs[i - 1];
                     const used = prev ? Math.max(0, r.value - prev.value) : 0;
-                    const c = prev ? cost(k, used) : null;
+                    const days = prev ? Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)) : 0;
+                    const c = prev ? cost(k, used, days) : null;
                     const tot = c ? (k === 'water' ? c.vodne + c.stocne : c.total) : 0;
-                    return `<div class="kx-en-row">${r.photo ? `<img src="${esc(r.photo)}" alt="" class="kx-en-ph">` : '<span class="kx-en-ph"></span>'}<span>${esc(new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(nf(r.value))} ${u}</b></span><span>${prev ? `${esc(TL('en.used'))} ${esc(nf(used))} ${u}${tot ? ` · ${k === 'water' ? `${esc(TL('en.vodne'))} ${kc(c.vodne)} + ${esc(TL('en.stocne'))} ${kc(c.stocne)} = ` : ''}<b>${kc(tot)}</b>` : ''}` : `<small class="muted">${esc(TL('en.first'))}</small>`}</span>${prev && tot ? `<button type="button" class="btn ghost compact" data-en-fin="${esc(r.id)}" title="${esc(TL('en.finHelp'))}">💳 ${esc(TL('en.fin'))}</button>` : ''}<button type="button" class="btn ghost compact" data-en-del="${esc(r.id)}" title="${esc(TL('en.delHelp'))}">🗑</button></div>`;
+                    return `<div class="kx-en-row">${r.photo ? `<img src="${esc(r.photo)}" alt="" class="kx-en-ph">` : '<span class="kx-en-ph"></span>'}<span>${esc(new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(nf(r.value))} ${u}</b></span><span>${prev ? `${esc(TL('en.used'))} ${esc(nf(used))} ${u}${tot ? ` · ${k === 'water' ? `${esc(TL('en.vodne'))} ${kc(c.vodne)} + ${esc(TL('en.stocne'))} ${kc(c.stocne)} = ` : (c.fixed > 0 ? `${esc(TL('en.energy'))} ${kc(c.energy)} + ${esc(TL('en.fixed'))} ${kc(c.fixed)} (${days} ${esc(TL('en.days'))}) = ` : '')}<b>${kc(tot)}</b>` : ''}` : `<small class="muted">${esc(TL('en.first'))}</small>`}</span>${prev && tot ? `<button type="button" class="btn ghost compact" data-en-fin="${esc(r.id)}" title="${esc(TL('en.finHelp'))}">💳 ${esc(TL('en.fin'))}</button>` : ''}<button type="button" class="btn ghost compact" data-en-del="${esc(r.id)}" title="${esc(TL('en.delHelp'))}">🗑</button></div>`;
                 }).join('')}</div>`;
             }).join('')}
           </details>
@@ -1955,7 +1957,7 @@ var KXAPP;
                 if (!prev)
                     return;
                 const used = Math.max(0, r.value - prev.value);
-                const c = cost(r.k, used);
+                const c = cost(r.k, used, Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)));
                 try {
                     const sps = await runtime.memberships.listSpaces();
                     const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
