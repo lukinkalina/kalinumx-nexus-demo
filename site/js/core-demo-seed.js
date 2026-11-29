@@ -16,6 +16,26 @@ var KXDemoSeed;
         const personal = sp.find((s) => s.kind === 'PERSONAL')?.id, company = sp.find((s) => s.kind === 'COMPANY')?.id || personal;
         const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
         const out = { tasks: 0, events: 0, comparisons: 0 };
+        /* N2.6b+ (visual pass): demo contacts – family and company (the contacts window was empty) */
+        try {
+            const family = sp.find((s) => s.kind === 'FAMILY')?.id || personal;
+            const T_ = (k) => String(globalThis.KXTL?.(k) || k);
+            const existing = await core.actions.invoke('ACTION.CORE.CONTACT.LIST', {}, { ...C, permissions: [...(C.permissions || []), 'CORE.CONTACT.READ'] }).catch(() => null);
+            const n = Array.isArray(existing) ? existing.length : (existing?.items || []).length;
+            if (!n) {
+                const CC = { ...C, permissions: [...(C.permissions || []), 'CORE.CONTACT.EDIT', 'CORE.CONTACT.READ'] };
+                const L = [[family, { kind: 'PERSON', subtype: 'DOCTOR', prefix: 'MUDr.', firstName: 'Jana', lastName: T_('demo.ct.n1'), position: T_('demo.ct.p1'), phones: [{ value: '+420 601 111 222', label: 'WORK' }], tags: ['DEMO'] }], [family, { kind: 'PERSON', subtype: 'DOCTOR', prefix: 'MUDr.', firstName: 'Petr', lastName: T_('demo.ct.n2'), position: T_('demo.ct.p2'), phones: [{ value: '+420 602 333 444', label: 'WORK' }], tags: ['DEMO'] }], [family, { kind: 'COMPANY', subtype: 'SCHOOL', company: T_('demo.ct.c3'), phones: [{ value: '+420 603 555 666', label: 'WORK' }], emails: [{ value: 'skola@example.cz', label: 'WORK' }], tags: ['DEMO'] }], [company, { kind: 'COMPANY', subtype: 'OTHER', company: T_('demo.ct.c4'), ico: '27082440', phones: [{ value: '+420 604 777 888', label: 'WORK' }], emails: [{ value: 'obchod@drevo.example.cz', label: 'WORK' }], tags: ['DEMO'] }], [company, { kind: 'PERSON', firstName: 'Eva', lastName: T_('demo.ct.n5'), position: T_('demo.ct.p5'), phones: [{ value: '+420 605 999 000', label: 'WORK' }], emails: [{ value: 'ucetni@example.cz', label: 'WORK' }], tags: ['DEMO'] }]];
+                for (const [sp, data] of L) {
+                    try {
+                        await core.actions.invoke('ACTION.CORE.CONTACT.SAVE', { spaceId: sp, data, allowInvalidIco: true }, CC);
+                    }
+                    catch (e) {
+                        console.warn('demo contact', String(e?.message || e));
+                    }
+                }
+            }
+        }
+        catch { }
         for (const [t, d] of [['DEMO: objednat materiál na gravírování', 1], ['DEMO: připravit kampaň na Vánoce', 3], ['DEMO: servis laseru MOPA', 7]])
             try {
                 await core.actions.invoke('ACTION.CORE.TASK.SAVE', { title: t, ownerApp: 'APP.NEXUS', spaceIds: [company] /* N2.6b+ (user split): business tasks belong to Firma */, dueAt: day(d) }, C);

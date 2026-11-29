@@ -1746,6 +1746,202 @@ var KXAPP;
         return; const d = document.createElement('details'); d.className = 'kit-help kx-hubx-help'; d.innerHTML = `<summary>ⓘ ${esc(TL('kit.help.hubTitle'))}</summary><ul>${[1, 2, 3, 4].map(i => `<li>${esc(TL(pref + '.' + i))}</li>`).join('')}</ul>`; root.insertAdjacentElement('afterbegin', d); }
     /* Czech plural: 1 položka, 2–4 položky, 0 / 5+ položek */
     function kxItemsWord(n) { const a = Math.abs(n); return a === 1 ? TL('agd.item1') : a >= 2 && a <= 4 ? TL('agd.items') : TL('agd.items5'); }
+    /* N2.6b+ (user): PELLETS – price per tonne and per bag (15 kg), calculator kg ↔ bags ↔ tonnes both ways, purchase as a Finance expense */
+    function kxPelletSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.ENERGY')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-pellets]'))
+            return;
+        let S = {};
+        try {
+            S = JSON.parse(localStorage.getItem('kx.pellets.' + CURRENT_USER_ID) || '{}') || {};
+        }
+        catch { }
+        const d = document.createElement('details');
+        d.className = 'kx-pellets';
+        d.dataset.pellets = '1';
+        d.innerHTML = `<summary>🪵 ${esc(TL('pel.title'))}</summary><div class="kx-pel-grid" data-keep-select>
+        <label class="kx-lf"><span>${esc(TL('pel.priceT'))}</span><input type="number" min="0" step="1" data-pel="priceT" value="${esc(String(S.priceT ?? ''))}" placeholder="8500"></label>
+        <label class="kx-lf"><span>${esc(TL('pel.priceBag'))}</span><input type="number" min="0" step="0.1" data-pel="priceBag" value="${esc(String(S.priceBag ?? ''))}" placeholder="139"></label>
+        <label class="kx-lf"><span>${esc(TL('pel.bagKg'))}</span><input type="number" min="1" step="0.5" data-pel="bagKg" value="${esc(String(S.bagKg ?? 15))}"></label>
+        <label class="kx-lf"><span>${esc(TL('pel.qty'))}</span><input type="number" min="0" step="0.01" data-pel="qty" value="${esc(String(S.qty ?? ''))}" placeholder="65"></label>
+        <label class="kx-lf"><span>${esc(TL('pel.unit'))}</span><select data-pel="unit"><option value="bags" ${S.unit !== 'kg' && S.unit !== 't' ? 'selected' : ''}>${esc(TL('pel.u.bags'))}</option><option value="kg" ${S.unit === 'kg' ? 'selected' : ''}>kg</option><option value="t" ${S.unit === 't' ? 'selected' : ''}>${esc(TL('pel.u.t'))}</option></select></label>
+        <label class="kx-lf"><span>${esc(TL('pel.supplier'))}</span><input type="text" data-pel="supplier" value="${esc(String(S.supplier ?? ''))}" placeholder="${esc(TL('pel.supplierPh'))}"></label>
+      </div><div class="kx-pel-out" data-pel-out></div><div class="kx-pel-act"><select data-pel="by"><option value="bag">${esc(TL('pel.byBag'))}</option><option value="t">${esc(TL('pel.byT'))}</option></select><button type="button" class="btn" data-pel-buy title="${esc(TL('pel.buyHelp'))}">💳 ${esc(TL('pel.buy'))}</button><small class="muted" data-pel-msg></small></div>`;
+        const anchor = root.querySelector(':scope > .kx-hubx-help');
+        if (anchor)
+            anchor.insertAdjacentElement('afterend', d);
+        else
+            root.insertAdjacentElement('afterbegin', d);
+        const v = (k) => d.querySelector(`[data-pel="${k}"]`);
+        const num = (k) => { const x = parseFloat(String(v(k).value).replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+        const fmtN = (x, dg = 2) => x.toLocaleString('cs-CZ', { maximumFractionDigits: dg });
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const calc = () => {
+            const bagKg = num('bagKg') || 15, qty = num('qty'), u = v('unit').value;
+            const kg = u === 'kg' ? qty : u === 't' ? qty * 1000 : qty * bagKg;
+            const bags = kg / bagKg, t = kg / 1000;
+            const pT = num('priceT'), pB = num('priceBag');
+            const costT = t * pT, costB = bags * pB;
+            const perKgT = pT / 1000, perKgB = pB / bagKg;
+            const cheaper = pT && pB ? (perKgT < perKgB ? TL('pel.cheapT') : perKgB < perKgT ? TL('pel.cheapBag') : TL('pel.same')) : '';
+            d.querySelector('[data-pel-out]').innerHTML = qty ? `<div><b>${fmtN(kg, 1)} kg</b> = <b>${fmtN(bags, 2)}</b> ${esc(TL('pel.u.bags'))} (${fmtN(bagKg, 1)} kg) = <b>${fmtN(t, 3)} t</b></div>${pB ? `<div>${esc(TL('pel.byBag'))}: <b>${kc(costB)}</b> · ${fmtN(perKgB, 2)} Kč/kg</div>` : ''}${pT ? `<div>${esc(TL('pel.byT'))}: <b>${kc(costT)}</b> · ${fmtN(perKgT, 2)} Kč/kg</div>` : ''}${cheaper ? `<div>💡 ${esc(cheaper)}${pT && pB ? ` – ${esc(TL('pel.diff'))} ${kc(Math.abs(costT - costB))}` : ''}</div>` : ''}` : `<small class="muted">${esc(TL('pel.hint'))}</small>`;
+            try {
+                localStorage.setItem('kx.pellets.' + CURRENT_USER_ID, JSON.stringify({ priceT: v('priceT').value, priceBag: v('priceBag').value, bagKg: v('bagKg').value, qty: v('qty').value, unit: v('unit').value, supplier: v('supplier').value }));
+            }
+            catch { }
+            return { kg, bags, t, costT, costB };
+        };
+        d.querySelectorAll('[data-pel]').forEach(e => { e.addEventListener('input', calc); e.addEventListener('change', calc); });
+        calc();
+        d.querySelector('[data-pel-buy]').onclick = async () => {
+            const r = calc();
+            const by = v('by').value;
+            const amount = Math.round((by === 't' ? r.costT : r.costB) * 100) / 100;
+            const msg = d.querySelector('[data-pel-msg]');
+            if (!(amount > 0)) {
+                msg.textContent = TL('pel.needPrice');
+                return;
+            }
+            try {
+                const sps = await runtime.memberships.listSpaces();
+                const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
+                await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount, currency: 'CZK', category: 'ENERGY', counterparty: String(v('supplier').value || TL('pel.title')), note: `${TL('pel.noteP')} ${fmtN(r.bags, 2)} ${TL('pel.u.bags')} · ${fmtN(r.kg, 1)} kg` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                toast(TL('pel.bought').replace('{a}', kc(amount)));
+                msg.textContent = '';
+            }
+            catch (er) {
+                msg.textContent = String(er?.message || er);
+            }
+        };
+    }
+    /* N2.6b+ (user): ENERGY – price list (verified defaults, editable), meter readings with photo → consumption and cost (water split vodné / stočné), Finance expenses, suppliers to Contacts */
+    const KX_EN_DEF = { el: { label: 'E.ON · D02d', price: 3.539, priceFrom2027: 4.234, unit: 'kWh', fixed: 0, src: 'tzb-info / E.ON (bez fixace; od 1. 1. 2027 4,234 Kč/kWh)' }, water: { label: 'VAS a.s. · Znojmo', vodne: 72.21, stocne: 70.86, unit: 'm³', src: 'skrblik.cz – ceny 2026 vč. DPH' }, gas: { label: '', price: 0, unit: 'm³', src: '' } };
+    const KX_EN_SUP = [{ k: 'el', name: 'E.ON Energie, a.s.', web: 'https://www.eon.cz', note: 'el' }, { k: 'water', name: 'Vodárenská akciová společnost, a.s.', web: 'https://www.vodarenska.cz', note: 'water' }, { k: 'pel', name: 'K-Produkt, s.r.o.', ico: '26280965', phone: '+420 515 282 000', email: 'prodejna@kprodukt.cz', web: 'https://www.kprodukt.cz', addr: 'Hakenova 3692/31, 669 02 Znojmo', note: 'pel' }, { k: 'pel', name: 'BIOMAC s.r.o.', web: 'https://www.biomac.cz', addr: 'Kotkova 3524/22, Znojmo', note: 'pel' }, { k: 'pel', name: 'Woodbrezany.com', addr: 'Břežany 241', note: 'pel' }];
+    function kxEnLoad() { try {
+        return JSON.parse(localStorage.getItem('kx.energy.' + CURRENT_USER_ID) || '{}') || {};
+    }
+    catch {
+        return {};
+    } }
+    function kxEnSave(s) { try {
+        localStorage.setItem('kx.energy.' + CURRENT_USER_ID, JSON.stringify(s));
+    }
+    catch {
+        toast(TL('en.storeFull'));
+    } }
+    function kxEnergySweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.ENERGY')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-energy]'))
+            return;
+        const S = kxEnLoad();
+        S.prices = S.prices || JSON.parse(JSON.stringify(KX_EN_DEF));
+        S.readings = S.readings || [];
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
+        const nf = (x, d = 3) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
+        const box = document.createElement('div');
+        box.dataset.energy = '1';
+        box.className = 'kx-energy';
+        const draw = () => {
+            const P = S.prices;
+            const meters = [['el', TL('en.m.el'), 'kWh'], ['water', TL('en.m.water'), 'm³'], ['gas', TL('en.m.gas'), 'm³']];
+            const rows = (k) => S.readings.filter((r) => r.k === k).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+            const cost = (k, used) => k === 'water' ? { vodne: used * (+P.water.vodne || 0), stocne: used * (+P.water.stocne || 0) } : { total: used * (+(P[k]?.price) || 0) };
+            box.innerHTML = `<details class="kx-pellets" data-en-prices><summary>💡 ${esc(TL('en.prices'))}</summary><div class="kx-pel-grid" data-keep-select>
+          <label class="kx-lf"><span>${esc(TL('en.p.el'))}</span><input type="number" step="0.001" data-enp="el.price" value="${esc(String(P.el.price))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.elFixed'))}</span><input type="number" step="1" data-enp="el.fixed" value="${esc(String(P.el.fixed || 0))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.vodne'))}</span><input type="number" step="0.01" data-enp="water.vodne" value="${esc(String(P.water.vodne))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.stocne'))}</span><input type="number" step="0.01" data-enp="water.stocne" value="${esc(String(P.water.stocne))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label></div>
+          <small class="muted">ⓘ ${esc(TL('en.p.note'))}</small></details>
+          <details class="kx-pellets" data-en-read open><summary>📟 ${esc(TL('en.read'))}</summary><div class="kx-pel-grid" data-keep-select>
+          <label class="kx-lf"><span>${esc(TL('en.meter'))}</span><select data-enr="k">${meters.map(([k, l, u]) => `<option value="${k}">${esc(l)} (${u})</option>`).join('')}</select></label>
+          <label class="kx-lf"><span>${esc(TL('en.date'))}</span><input type="date" data-enr="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.value'))}</span><input type="number" step="0.001" data-enr="value" placeholder="12345,6"></label>
+          <label class="kx-lf"><span>${esc(TL('en.photo'))}</span><input type="file" accept="image/*" capture="environment" data-enr="photo"></label></div>
+          <div class="kx-pel-act"><button type="button" class="btn" data-en-add title="${esc(TL('en.addHelp'))}">＋ ${esc(TL('en.add'))}</button><small class="muted">ⓘ ${esc(TL('en.aiNote'))}</small></div>
+          ${meters.map(([k, l, u]) => {
+                const rs = rows(k);
+                if (!rs.length)
+                    return '';
+                return `<div class="kx-en-meter"><b>${esc(l)}</b>${rs.map((r, i) => {
+                    const prev = rs[i - 1];
+                    const used = prev ? Math.max(0, r.value - prev.value) : 0;
+                    const c = prev ? cost(k, used) : null;
+                    const tot = c ? (k === 'water' ? c.vodne + c.stocne : c.total) : 0;
+                    return `<div class="kx-en-row">${r.photo ? `<img src="${esc(r.photo)}" alt="" class="kx-en-ph">` : '<span class="kx-en-ph"></span>'}<span>${esc(new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(nf(r.value))} ${u}</b></span><span>${prev ? `${esc(TL('en.used'))} ${esc(nf(used))} ${u}${tot ? ` · ${k === 'water' ? `${esc(TL('en.vodne'))} ${kc(c.vodne)} + ${esc(TL('en.stocne'))} ${kc(c.stocne)} = ` : ''}<b>${kc(tot)}</b>` : ''}` : `<small class="muted">${esc(TL('en.first'))}</small>`}</span>${prev && tot ? `<button type="button" class="btn ghost compact" data-en-fin="${esc(r.id)}" title="${esc(TL('en.finHelp'))}">💳 ${esc(TL('en.fin'))}</button>` : ''}<button type="button" class="btn ghost compact" data-en-del="${esc(r.id)}" title="${esc(TL('en.delHelp'))}">🗑</button></div>`;
+                }).join('')}</div>`;
+            }).join('')}
+          </details>
+          <details class="kx-pellets" data-en-sup><summary>🏪 ${esc(TL('en.sup'))}</summary>${KX_EN_SUP.map((s, i) => `<div class="kx-en-row"><span><b>${esc(s.name)}</b> · ${esc(TL('en.s.' + s.note))}</span><span class="muted">${esc([s.addr, s.phone, s.email].filter(Boolean).join(' · '))}${s.web ? ` · <a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https:\/\//, ''))}</a>` : ''}</span><button type="button" class="btn ghost compact" data-en-ct="${i}" title="${esc(TL('en.ctHelp'))}">📇 ${esc(TL('en.ct'))}</button></div>`).join('')}<small class="muted">ⓘ ${esc(TL('en.supNote'))}</small></details>`;
+            box.querySelectorAll('[data-enp]').forEach(inp => inp.onchange = () => { const [a, b] = String(inp.dataset.enp).split('.'); S.prices[a][b] = parseFloat(String(inp.value).replace(',', '.')) || 0; kxEnSave(S); draw(); });
+            box.querySelector('[data-en-add]').onclick = async () => {
+                const g = (k) => box.querySelector(`[data-enr="${k}"]`);
+                const val = parseFloat(String(g('value').value).replace(',', '.'));
+                if (!Number.isFinite(val)) {
+                    toast(TL('en.needValue'));
+                    return;
+                }
+                let photo = '';
+                const f = g('photo').files?.[0];
+                if (f) {
+                    photo = await new Promise(res => { const im = new Image(); const rd = new FileReader(); rd.onload = () => { im.onload = () => { const c = document.createElement('canvas'); const sc = Math.min(1, 320 / Math.max(im.width, im.height)); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.7)); }; im.onerror = () => res(''); im.src = String(rd.result); }; rd.readAsDataURL(f); });
+                }
+                S.readings.push({ id: 'R' + Date.now().toString(36), k: g('k').value, date: g('date').value, value: val, photo });
+                kxEnSave(S);
+                toast(TL('en.added'));
+                draw();
+            };
+            box.querySelectorAll('[data-en-del]').forEach(b => b.onclick = () => { if (!confirm(TL('en.delQ')))
+                return; S.readings = S.readings.filter((r) => r.id !== b.dataset.enDel); kxEnSave(S); draw(); });
+            box.querySelectorAll('[data-en-fin]').forEach(b => b.onclick = async () => {
+                const r = S.readings.find((x) => x.id === b.dataset.enFin);
+                const rs = rows(r.k);
+                const i = rs.findIndex((x) => x.id === r.id);
+                const prev = rs[i - 1];
+                if (!prev)
+                    return;
+                const used = Math.max(0, r.value - prev.value);
+                const c = cost(r.k, used);
+                try {
+                    const sps = await runtime.memberships.listSpaces();
+                    const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
+                    const C2 = { ...lyCtx(), appCode: 'APP.KX.FINANCE' };
+                    const per = `${new Date(prev.date + 'T12:00:00').toLocaleDateString('cs-CZ')} – ${new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ')}`;
+                    const items = r.k === 'water' ? [[TL('en.vodne'), c.vodne, P.water.label], [TL('en.stocne'), c.stocne, P.water.label]] : [[r.k === 'el' ? TL('en.m.el') : TL('en.m.gas'), c.total, P[r.k]?.label || '']];
+                    for (const [what, amt, who] of items) {
+                        if (!(amt > 0))
+                            continue;
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: r.date, amount: Math.round(amt * 100) / 100, currency: 'CZK', category: 'ENERGY', counterparty: String(who || what), note: `${what} · ${nf(used)} ${r.k === 'el' ? 'kWh' : 'm³'} · ${per}` } }, C2);
+                    }
+                    toast(TL('en.finDone'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+            });
+            box.querySelectorAll('[data-en-ct]').forEach(b => b.onclick = async () => {
+                const s = KX_EN_SUP[Number(b.dataset.enCt)];
+                try {
+                    const sps = await runtime.memberships.listSpaces();
+                    const fam = sps.find((x) => x.kind === 'FAMILY');
+                    await runtime.actions.invoke('ACTION.CORE.CONTACT.SAVE', { spaceId: fam?.id, allowInvalidIco: true, data: { kind: 'COMPANY', subtype: 'OTHER', company: s.name, ico: s.ico || '', phones: s.phone ? [{ value: s.phone, label: 'WORK' }] : [], emails: s.email ? [{ value: s.email, label: 'WORK' }] : [], websites: s.web ? [s.web] : [], note: TL('en.s.' + s.note) + (s.addr ? ' · ' + s.addr : ''), tags: ['energie'] } }, { ...lyCtx(), permissions: ['CORE.CONTACT.EDIT', 'CORE.CONTACT.READ'] });
+                    toast(TL('en.ctDone').replace('{n}', s.name));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+            });
+        };
+        draw();
+        const pel = root.querySelector(':scope > [data-pellets]');
+        (pel || root.querySelector(':scope > .kx-hubx-help'))?.insertAdjacentElement('afterend', box) || root.insertAdjacentElement('afterbegin', box);
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -1910,6 +2106,12 @@ var KXAPP;
     }
     catch { } try {
         kxHubMoreSweep();
+    }
+    catch { } try {
+        kxPelletSweep();
+    }
+    catch { } try {
+        kxEnergySweep();
     }
     catch { } try {
         kxHubxHelpSweep();
