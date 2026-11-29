@@ -1839,9 +1839,39 @@ var KXAPP;
         const root = ins.querySelector('[data-hub-root]');
         if (!root || root.querySelector('[data-energy]'))
             return;
-        const S = kxEnLoad();
-        S.prices = S.prices || JSON.parse(JSON.stringify(KX_EN_DEF));
-        S.readings = S.readings || [];
+        const S = { prices: JSON.parse(JSON.stringify(KX_EN_DEF)), readings: [], fam: '', ro: false };
+        const ECTX = () => ({ ...lyCtx(), appCode: 'APP.KX.ENERGY' });
+        /* shared NEXUS data (Family area): readings ENERGY.READING, one price list ENERGY.PRICES per family; device-only readings move in once */
+        const enLoad = async () => {
+            const sps = await runtime.memberships.listSpaces();
+            const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
+            S.fam = fam?.id || '';
+            const all = (await runtime.entities.list()).filter((r) => r.type === 'ENERGY.READING' && !r.archivedAt && (r.spaceIds || []).includes(S.fam));
+            const loc = kxEnLoad();
+            if (Array.isArray(loc.readings) && loc.readings.length) {
+                for (const r of loc.readings) {
+                    try {
+                        await runtime.entities.save({ id: 'ENERGY.READING.' + String(r.id || Date.now().toString(36)).replace(/[^A-Za-z0-9_-]/g, ''), type: 'ENERGY.READING', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.READING/1', spaceIds: [S.fam], data: { k: r.k, date: r.date, value: r.value, photo: r.photo || '' } }, ECTX());
+                    }
+                    catch { }
+                }
+                delete loc.readings;
+                kxEnSave(loc);
+                return enLoad();
+            }
+            S.readings = all.map((r) => ({ id: r.id, ...r.data }));
+            const pr = await runtime.entities.get('ENERGY.PRICES.' + S.fam).catch(() => null);
+            if (pr?.data)
+                S.prices = { ...S.prices, ...pr.data };
+            else if (loc.prices) {
+                S.prices = { ...S.prices, ...loc.prices };
+            }
+            try {
+                S.ro = (await runtime.memberships.roleFor(S.fam, CURRENT_USER_ID)) === 'READ';
+            }
+            catch { }
+        };
+        const savePrices = async () => { const id = 'ENERGY.PRICES.' + S.fam; const cur = await runtime.entities.get(id).catch(() => null); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: S.prices } : { id, type: 'ENERGY.PRICES', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.PRICES/1', spaceIds: [S.fam], data: S.prices }, ECTX()); };
         const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
         const nf = (x, d = 3) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
         const box = document.createElement('div');
@@ -1879,7 +1909,12 @@ var KXAPP;
             }).join('')}
           </details>
           <details class="kx-pellets" data-en-sup><summary>🏪 ${esc(TL('en.sup'))}</summary>${KX_EN_SUP.map((s, i) => `<div class="kx-en-row"><span><b>${esc(s.name)}</b> · ${esc(TL('en.s.' + s.note))}</span><span class="muted">${esc([s.addr, s.phone, s.email].filter(Boolean).join(' · '))}${s.web ? ` · <a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https:\/\//, ''))}</a>` : ''}</span><button type="button" class="btn ghost compact" data-en-ct="${i}" title="${esc(TL('en.ctHelp'))}">📇 ${esc(TL('en.ct'))}</button></div>`).join('')}<small class="muted">ⓘ ${esc(TL('en.supNote'))}</small></details>`;
-            box.querySelectorAll('[data-enp]').forEach(inp => inp.onchange = () => { const [a, b] = String(inp.dataset.enp).split('.'); S.prices[a][b] = parseFloat(String(inp.value).replace(',', '.')) || 0; kxEnSave(S); draw(); });
+            box.querySelectorAll('[data-enp]').forEach(inp => inp.onchange = async () => { const [a, b] = String(inp.dataset.enp).split('.'); S.prices[a][b] = parseFloat(String(inp.value).replace(',', '.')) || 0; try {
+                await savePrices();
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } draw(); });
             box.querySelector('[data-en-add]').onclick = async () => {
                 const g = (k) => box.querySelector(`[data-enr="${k}"]`);
                 const val = parseFloat(String(g('value').value).replace(',', '.'));
@@ -1892,13 +1927,26 @@ var KXAPP;
                 if (f) {
                     photo = await new Promise(res => { const im = new Image(); const rd = new FileReader(); rd.onload = () => { im.onload = () => { const c = document.createElement('canvas'); const sc = Math.min(1, 320 / Math.max(im.width, im.height)); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.7)); }; im.onerror = () => res(''); im.src = String(rd.result); }; rd.readAsDataURL(f); });
                 }
-                S.readings.push({ id: 'R' + Date.now().toString(36), k: g('k').value, date: g('date').value, value: val, photo });
-                kxEnSave(S);
-                toast(TL('en.added'));
+                try {
+                    await runtime.entities.save({ id: 'ENERGY.READING.R' + Date.now().toString(36), type: 'ENERGY.READING', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.READING/1', spaceIds: [S.fam], data: { k: g('k').value, date: g('date').value, value: val, photo } }, ECTX());
+                    await enLoad();
+                    toast(TL('en.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
                 draw();
             };
-            box.querySelectorAll('[data-en-del]').forEach(b => b.onclick = () => { if (!confirm(TL('en.delQ')))
-                return; S.readings = S.readings.filter((r) => r.id !== b.dataset.enDel); kxEnSave(S); draw(); });
+            box.querySelectorAll('[data-en-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('en.delQ')))
+                return; try {
+                const cur = await runtime.entities.get(String(b.dataset.enDel));
+                if (cur)
+                    await runtime.entities.save({ ...cur, expectedRevision: cur.revision, archivedAt: new Date().toISOString() }, ECTX());
+                await enLoad();
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } draw(); });
             box.querySelectorAll('[data-en-fin]').forEach(b => b.onclick = async () => {
                 const r = S.readings.find((x) => x.id === b.dataset.enFin);
                 const rs = rows(r.k);
@@ -1938,9 +1986,9 @@ var KXAPP;
                 }
             });
         };
-        draw();
         const pel = root.querySelector(':scope > [data-pellets]');
         (pel || root.querySelector(':scope > .kx-hubx-help'))?.insertAdjacentElement('afterend', box) || root.insertAdjacentElement('afterbegin', box);
+        void enLoad().then(draw).catch(() => draw());
     }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
