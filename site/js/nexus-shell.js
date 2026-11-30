@@ -1895,12 +1895,18 @@ var KXAPP;
           <label class="kx-lf"><span>${esc(TL('en.date'))}</span><input type="date" data-enr="date" value="${new Date().toISOString().slice(0, 10)}"></label>
           <label class="kx-lf"><span>${esc(TL('en.value'))}</span><input type="number" step="0.001" data-enr="value" placeholder="12345,6"></label>
           <label class="kx-lf"><span>${esc(TL('en.photo'))}</span><input type="file" accept="image/*" capture="environment" data-enr="photo"></label></div>
-          <div class="kx-pel-act"><button type="button" class="btn" data-en-add title="${esc(TL('en.addHelp'))}">＋ ${esc(TL('en.add'))}</button><small class="muted">ⓘ ${esc(TL('en.aiNote'))}</small></div>
+          <div class="kx-pel-act"><button type="button" class="btn" data-en-add title="${esc(TL('en.addHelp'))}">＋ ${esc(TL('en.add'))}</button><label class="kx-chk"><input type="checkbox" data-enr="remind" ${S.prices.remOff ? '' : 'checked'}> ${esc(TL('en.remind'))}</label><small class="muted">ⓘ ${esc(TL('en.aiNote'))}</small></div>
           ${meters.map(([k, l, u]) => {
                 const rs = rows(k);
                 if (!rs.length)
                     return '';
-                return `<div class="kx-en-meter"><b>${esc(l)}</b>${rs.map((r, i) => {
+                const mon = {};
+                rs.forEach((r, i) => { if (!i)
+                    return; const m = String(r.date).slice(0, 7); mon[m] = (mon[m] || 0) + Math.max(0, r.value - rs[i - 1].value); });
+                const mk = Object.keys(mon).sort().slice(-12);
+                const mx = Math.max(1, ...mk.map(m => mon[m]));
+                const chart = mk.length ? `<div class="kx-en-chart" title="${esc(TL('en.chart'))}">${mk.map(m => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[m] / mx * 60))}px"></i><small>${esc(nf(mon[m], 1))} ${u}</small><em>${esc(m.slice(5))}/${esc(m.slice(2, 4))}</em></div>`).join('')}</div>` : '';
+                return `<div class="kx-en-meter"><b>${esc(l)}</b>${chart}${rs.map((r, i) => {
                     const prev = rs[i - 1];
                     const used = prev ? Math.max(0, r.value - prev.value) : 0;
                     const days = prev ? Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)) : 0;
@@ -1931,6 +1937,27 @@ var KXAPP;
                 }
                 try {
                     await runtime.entities.save({ id: 'ENERGY.READING.R' + Date.now().toString(36), type: 'ENERGY.READING', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.READING/1', spaceIds: [S.fam], data: { k: g('k').value, date: g('date').value, value: val, photo } }, ECTX());
+                    const want = !!g('remind').checked;
+                    S.prices.remOff = !want;
+                    if (want) {
+                        try {
+                            const TC = { ...lyCtx(), permissions: ['CORE.TASK.EDIT'] };
+                            const k0 = g('k').value;
+                            const prevId = (S.prices.rem || {})[k0];
+                            if (prevId)
+                                await runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id: prevId }, TC).catch(() => { });
+                            const due = new Date(g('date').value + 'T09:00:00');
+                            due.setDate(due.getDate() + 30);
+                            const ml = k0 === 'el' ? TL('en.m.el') : k0 === 'water' ? TL('en.m.water') : TL('en.m.gas');
+                            const task = await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { title: `📟 ${TL('en.remTitle')}: ${ml}`, ownerApp: 'APP.NEXUS', spaceIds: [S.fam], dueAt: due.toISOString() }, TC);
+                            S.prices.rem = { ...(S.prices.rem || {}), [k0]: task?.id };
+                        }
+                        catch { }
+                    }
+                    try {
+                        await savePrices();
+                    }
+                    catch { }
                     await enLoad();
                     toast(TL('en.added'));
                 }
