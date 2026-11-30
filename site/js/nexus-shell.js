@@ -1888,7 +1888,7 @@ var KXAPP;
           <label class="kx-lf"><span>${esc(TL('en.p.elDist'))}</span><input type="number" step="0.001" data-enp="el.dist" value="${esc(String(P.el.dist || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.elFixed'))}</span><input type="number" step="1" data-enp="el.fixed" value="${esc(String(P.el.fixed || 0))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.vodne'))}</span><input type="number" step="0.01" data-enp="water.vodne" value="${esc(String(P.water.vodne))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.stocne'))}</span><input type="number" step="0.01" data-enp="water.stocne" value="${esc(String(P.water.stocne))}"></label>
-          <label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gasFixed'))}</span><input type="number" step="1" data-enp="gas.fixed" value="${esc(String(P.gas.fixed || 0))}"></label></div>
+          <label class="kx-lf"><span>${esc(TL('en.p.advEl'))}</span><input type="number" step="1" data-enp="el.adv" value="${esc(String(P.el.adv || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.advWater'))}</span><input type="number" step="1" data-enp="water.adv" value="${esc(String(P.water.adv || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gasFixed'))}</span><input type="number" step="1" data-enp="gas.fixed" value="${esc(String(P.gas.fixed || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.advGas'))}</span><input type="number" step="1" data-enp="gas.adv" value="${esc(String(P.gas.adv || 0))}"></label></div>
           <small class="muted">ⓘ ${esc(TL('en.p.note'))}</small></details>
           <details class="kx-pellets" data-en-read open><summary>📟 ${esc(TL('en.read'))}</summary><div class="kx-pel-grid" data-keep-select>
           <label class="kx-lf"><span>${esc(TL('en.meter'))}</span><select data-enr="k">${meters.map(([k, l, u]) => `<option value="${k}">${esc(l)} (${u})</option>`).join('')}</select></label>
@@ -1906,7 +1906,18 @@ var KXAPP;
                 const mk = Object.keys(mon).sort().slice(-12);
                 const mx = Math.max(1, ...mk.map(m => mon[m]));
                 const chart = mk.length ? `<div class="kx-en-chart" title="${esc(TL('en.chart'))}">${mk.map(m => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[m] / mx * 60))}px"></i><small>${esc(nf(mon[m], 1))} ${u}</small><em>${esc(m.slice(5))}/${esc(m.slice(2, 4))}</em></div>`).join('')}</div>` : '';
-                return `<div class="kx-en-meter"><b>${esc(l)}</b>${chart}${rs.map((r, i) => {
+                const span = rs.length > 1 ? Math.round((Date.parse(rs[rs.length - 1].date) - Date.parse(rs[0].date)) / 86400000) : 0;
+                let est = '';
+                if (span >= 14) {
+                    const perDay = Math.max(0, rs[rs.length - 1].value - rs[0].value) / span;
+                    const yUse = perDay * 365;
+                    const yc = cost(k, yUse, 365);
+                    const yCost = k === 'water' ? yc.vodne + yc.stocne : yc.total;
+                    const adv = (+(P[k]?.adv) || 0) * 12;
+                    const diff = adv - yCost;
+                    est = `<div class="kx-en-est">📈 ${esc(TL('en.est'))}: <b>${esc(nf(yUse, 1))} ${u}</b> · <b>${kc(yCost)}</b>${adv ? ` · ${esc(TL('en.advYear'))} ${kc(adv)} → ${diff >= 0 ? `<span class="kx-ok">✓ ${esc(TL('en.over'))} ${kc(diff)}</span>` : `<span class="kx-warn">⚠ ${esc(TL('en.under'))} ${kc(-diff)}</span>`}` : ` · <small class="muted">${esc(TL('en.advHint'))}</small>`}<br><small class="muted">${esc(TL('en.estNote').replace('{d}', String(span)))}</small></div>`;
+                }
+                return `<div class="kx-en-meter"><b>${esc(l)}</b>${chart}${est}${rs.map((r, i) => {
                     const prev = rs[i - 1];
                     const used = prev ? Math.max(0, r.value - prev.value) : 0;
                     const days = prev ? Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)) : 0;
