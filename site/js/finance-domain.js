@@ -425,7 +425,7 @@ var KXFinanceHub;
     const TL = (k, fb) => globalThis.KXI18n?.UI?.[k]?.cs || fb;
     const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const F = () => globalThis.KXFinance;
-    const TABS = [['MOVEMENTS', TL('fin.tab.MOVEMENTS', 'Movements')], ['BUDGET', TL('fin.tab.BUDGET', 'Budget')], ['OUTLOOK', TL('fin.tab.OUTLOOK', 'Outlook and reserves')], ['ACCOUNTS', TL('fin.tab.ACCOUNTS', 'Accounts and balances')], ['GOALS', TL('fin.tab.GOALS', 'Goals')], ['REIMBURSE', TL('fin.tab.REIMBURSE', 'Reimbursements')], ['CAPEX', TL('fin.tab.CAPEX', 'CAPEX – investments')], ['CASE', TL('fin.tab.CASE', 'Business case')]];
+    const TABS = [['MOVEMENTS', TL('fin.tab.MOVEMENTS', 'Movements')], ['BUDGET', TL('fin.tab.BUDGET', 'Budget')], ['OUTLOOK', TL('fin.tab.OUTLOOK', 'Outlook and reserves')], ['ACCOUNTS', TL('fin.tab.ACCOUNTS', 'Accounts and balances')], ['GOALS', TL('fin.tab.GOALS', 'Goals')], ['REIMBURSE', TL('fin.tab.REIMBURSE', 'Reimbursements')], ['CAPEX', TL('fin.tab.CAPEX', 'CAPEX – investments')], ['CASE', TL('fin.tab.CASE', 'Business case')], ['ENERGY', TL('fin.tab.ENERGY', 'Energy')]];
     const SCOPE = 'FINANCE.MOVEMENTS';
     const st = { space: '', month: new Date().toISOString().slice(0, 7), sel: new Set(), kind: 'EXPENSE', sumCur: '', convert: true, imp: null };
     const money = (n, c) => `${Number(n).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c}`;
@@ -514,6 +514,57 @@ var KXFinanceHub;
         <button class="btn ghost compact" data-cx-demo>● ${esc(TL('fin.cx.demo', 'Add demo investments'))}</button>${cx.some((x) => x.source === 'DEMO') ? ` <button class="btn ghost compact" data-fin-demo-remove>🗑 ${esc(TL('fin.demoRemove', 'Remove demo examples'))}</button>` : ''}
         <h4>${esc(TL('fin.cx.add', 'Add an investment'))}</h4><div class="kx-calc-grid">${inp('data-cx="name"', TL('fin.p.name', 'Name'))}${inp('data-cx="cost"', TL('fin.cx.cost', 'Cost'), 'number', 'min="0"')}${inp('data-cx="date"', TL('fin.date', 'Date'), 'date')}${inp('data-cx="lifeMonths"', TL('fin.cx.life', 'Life (months)'), 'number', 'min="1" value="60"')}${inp('data-cx="salvage"', TL('fin.cx.salvage', 'Residual value'), 'number', 'min="0"')}
           <label class="kx-lf"><span>${esc(TL('fin.cx.fin', 'Financing'))}</span><select data-cx="financing">${['CASH', 'LOAN', 'LEASE'].map(k => `<option value="${k}">${esc(TL('fin.cx.f.' + k, k))}</option>`).join('')}</select></label>${inp('data-cx="finMonths"', TL('fin.cx.finMonths', 'Instalments (months)'), 'number', 'min="0"')}${inp('data-cx="finMonthly"', TL('fin.cx.finMonthly', 'Instalment / month'), 'number', 'min="0"')}${inp('data-cx="downPayment"', TL('fin.cx.down', 'Down payment'), 'number', 'min="0"')}${inp('data-cx="benefitMonthly"', TL('fin.cx.benefit', 'Benefit / month'), 'number', 'min="0"')}</div><button class="btn" data-cx-save>${esc(TL('fin.p.add', 'Add'))}</button>`;
+        }
+        else if (v === 'ENERGY') {
+            const fmtKc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' K\u010d'; /* N2.6b+ (user): energy costs by month and kind + price trends (pellets per tonne, VT / NT, water) – compare with the other Finance charts */
+            const mv = await IV('ACTION.FINANCE.MOVEMENT.LIST', { spaceId: st.space }).catch(() => []);
+            const kindOf = (m) => { const t = (String(m.data?.note || '') + ' ' + String(m.data?.counterparty || '')).toLowerCase(); return /pelet/.test(t) ? 'PEL' : /vodn|sto\u010dn|stocn|vas a\.s|voda/.test(t) ? 'WATER' : /plyn|gas|zemn\u00ed/.test(t) ? 'GAS' : /elektr|\bvt\b|\bnt\b|kwh|e\.on|eon|\u010dez|\bcez\b|innogy|\bpre\b|bohemia energy|centropol|tarif d/.test(t) ? 'EL' : 'OTHER'; };
+            const now = new Date();
+            const months = [];
+            for (let i = 11; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+            }
+            const K = ['PEL', 'EL', 'WATER', 'GAS', 'OTHER'];
+            const COL = { PEL: '#e6a141', EL: '#3aa0ff', WATER: '#1aa39a', GAS: '#8f6ed5', OTHER: '#8a8f98' };
+            const agg = {};
+            const tot = {};
+            for (const m of mv) {
+                if (m.data?.category !== 'ENERGY' || m.data?.kind !== 'EXPENSE')
+                    continue;
+                const mo = String(m.data.date).slice(0, 7);
+                if (!months.includes(mo))
+                    continue;
+                const k = kindOf(m);
+                (agg[mo] = agg[mo] || {})[k] = (agg[mo][k] || 0) + (+m.data.amount || 0);
+                tot[k] = (tot[k] || 0) + (+m.data.amount || 0);
+            }
+            const mx = Math.max(1, ...months.map(mo => K.reduce((s2, k) => s2 + ((agg[mo] || {})[k] || 0), 0)));
+            const sum = K.reduce((s2, k) => s2 + (tot[k] || 0), 0);
+            const bars = months.map(mo => { const a2 = agg[mo] || {}; const t2 = K.reduce((s2, k) => s2 + (a2[k] || 0), 0); return `<div class="kx-en-bar" title="${esc(mo)}: ${esc(fmtKc(t2))}"><span class="kx-stk">${K.slice().reverse().filter(k => a2[k]).map(k => `<i style="height:${Math.max(2, Math.round(a2[k] / mx * 120))}px;background:${COL[k]}"></i>`).join('') || '<i style="height:2px;background:transparent"></i>'}</span><small>${t2 ? esc(Math.round(t2).toLocaleString('cs-CZ')) : ''}</small><em>${esc(mo.slice(5))}/${esc(mo.slice(2, 4))}</em></div>`; }).join('');
+            let priceHtml = '';
+            try {
+                const pr = await core.entities.get('ENERGY.PRICES.' + st.space).catch(() => null);
+                const pe = await core.entities.get('ENERGY.PELLETS.' + st.space).catch(() => null);
+                const rows = [];
+                const buys = ((pe?.data?.log) || []).filter((x) => x.kind === 'IN' && x.priceT > 0).sort((x, y) => String(x.date).localeCompare(String(y.date)));
+                if (buys.length) {
+                    const m2 = Math.max(...buys.map((x) => +x.priceT));
+                    rows.push(`<div class="kx-en-hrow"><span>${esc(TL('fin.en.pelT', 'Pellets (CZK/t)'))}</span><div class="kx-en-chart">${buys.slice(-12).map((x) => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(+x.priceT / m2 * 50))}px;background:${COL.PEL}"></i><small>${esc(Math.round(+x.priceT).toLocaleString('cs-CZ'))}</small><em>${esc(new Date(x.date).toLocaleDateString('cs-CZ', { month: 'numeric', year: '2-digit' }))}</em></div>`).join('')}</div></div>`);
+                }
+                const H = (pr?.data?.hist) || [];
+                const lab = { 'el.vt': TL('fin.en.vt', 'VT (CZK/kWh)'), 'el.nt': TL('fin.en.nt', 'NT (CZK/kWh)'), 'water.vodne': TL('fin.en.vodne', 'Water – water supply (CZK/m³)'), 'water.stocne': TL('fin.en.stocne', 'Water – sewage (CZK/m³)'), 'gas.price': TL('fin.en.gas', 'Gas (CZK/m³)') };
+                for (const k of Object.keys(lab)) {
+                    const all = H.filter((x) => x.k === k);
+                    if (!all.length)
+                        continue;
+                    const m3 = Math.max(...all.map((x) => +x.v), 0.0001);
+                    rows.push(`<div class="kx-en-hrow"><span>${esc(lab[k])}</span><div class="kx-en-chart">${all.map((x) => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(+x.v / m3 * 50))}px;background:${k.startsWith('el') ? COL.EL : k.startsWith('water') ? COL.WATER : COL.GAS}"></i><small>${esc((+x.v).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }))}</small><em>${x.d === '2000-01-01' ? esc(TL('fin.en.before', 'before')) : esc(new Date(x.d + 'T12:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: '2-digit' }))}</em></div>`).join('')}</div></div>`);
+                }
+                priceHtml = rows.length ? `<h4>📈 ${esc(TL('fin.en.prices', 'Price trends'))}</h4>${rows.join('')}` : `<p class="muted">${esc(TL('fin.en.noPrices', 'Price trends appear after you change a price (valid from) or record pellet purchases in the Energy hub.'))}</p>`;
+            }
+            catch { }
+            body = `<div class="kx-fin-energy"><h4>⚡ ${esc(TL('fin.en.title', 'Energy costs by month'))}</h4>${sum ? `<div class="kx-en-chart kx-fin-en-chart">${bars}</div><div class="kx-fin-en-leg">${K.filter(k => tot[k]).map(k => `<span><i style="background:${COL[k]}"></i>${esc(TL('fin.en.k.' + k, k))}: <b>${esc(fmtKc(tot[k]))}</b> (${Math.round(tot[k] / sum * 100)} %)</span>`).join('')}<span>Σ <b>${esc(fmtKc(sum))}</b> · ${esc(TL('fin.en.last12', 'last 12 months'))}</span></div>` : `<p class="muted">${esc(TL('fin.en.none', 'No energy expenses yet – they are written from meter readings and pellet purchases in the Energy hub.'))}</p>`}${priceHtml}</div>`;
         }
         else if (v === 'CASE') {
             const cs = await IV('ACTION.FINANCE.CASES', { spaceId: st.space }).catch(() => []);

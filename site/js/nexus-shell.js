@@ -727,7 +727,7 @@ var KXAPP;
       <div class="ag-bar"><div class="ag-scope">${sc.map(([k, l, sub, ic]) => `<button type="button" class="${agUi.scope === k ? 'on' : ''}" data-ag-scope="${k}"><span>${ic}</span><b>${esc(TL(l))}</b><small>${esc(TL(sub))}</small></button>`).join('')}</div>
       <div class="ag-hz"><small title="${esc(TL('agd.horizonHelp'))}">${esc(TL('agd.horizon'))}</small>${[7, 14, 30, 60, 90, 180, 365, 730].map(d => `<button type="button" class="${agUi.horizon === d ? 'on' : ''}" data-ag-hz="${d}">${d === 180 ? esc(TL('agd.halfYear')) : d === 365 ? esc(TL('agd.year1')) : d === 730 ? esc(TL('agd.year2')) : `${d} ${esc(TL('agd.days'))}`}</button>`).join('')}</div></div>
       <div class="ag-kpis">${kpi('payday', '👛', 'green')}${kpi('topay', '🧾', 'red')}${kpi('free', '🪙', 'blue')}${kpi('reserve', '🛡', 'orange')}${kpi('today', '📆', 'violet')}</div>
-      <div class="ag-row">${(() => { const cur = String(agUi.chart || "all"); return `<div class="ag-card ag-chart-one" data-ag-chart-one><div class="ag-card-h ag-ch-head"><b>💰 ${esc(TL("agd.ch.money"))}</b><span class="ag-ch-tabs">${["fam", "com", "all"].map(k => `<button type="button" class="${k === cur ? "active" : ""}" data-ag-ch-tab="${k}">${k === "all" ? "◔" : k === "fam" ? "👨‍👩‍👧" : "💼"} ${esc(TL("agd.ch.tab." + k))}</button>`).join("")}</span><button type="button" class="btn ghost compact" data-ag-ch-open title="${esc(TL("agd.ch.openHint"))}">${esc(TL("agd.ch.open"))} ›</button></div>${["fam", "com", "all"].map(k => `<div class="ag-ch-pane${k === cur ? " on" : ""}" data-ag-chart="${k}" data-ag-ch-pane="${k}"><div class="ag-ch-sub"><small>${esc(TL("agd.ch." + k))}</small><span class="ag-delta" data-ag-delta="${k}"></span></div><div class="ag-svg" data-ag-svg="${k}" title="${esc(TL("agd.ch.openHint"))}"></div></div>`).join("")}</div>`; })()}<div class="ag-card ag-acts"><div class="ag-card-h"><b>☑ ${esc(TL('agd.acts'))}</b><small>${esc(TL('agd.actsEn'))}</small><button type="button" class="ag-mini" data-section-jump="calendar">${esc(TL('agd.showAll'))} ›</button></div>
+      <div class="ag-row">${(() => { const cur = String(agUi.chart || "all"); return `<div class="ag-card ag-chart-one" data-ag-chart-one><div class="ag-card-h ag-ch-head"><b>💰 ${esc(TL("agd.ch.money"))}</b><span class="ag-ch-tabs">${["fam", "com", "all", "en"].map(k => `<button type="button" class="${k === cur ? "active" : ""}" data-ag-ch-tab="${k}">${k === "all" ? "◔" : k === "en" ? "⚡" : k === "fam" ? "👨‍👩‍👧" : "💼"} ${esc(TL("agd.ch.tab." + k))}</button>`).join("")}</span><button type="button" class="btn ghost compact" data-ag-ch-open title="${esc(TL("agd.ch.openHint"))}">${esc(TL("agd.ch.open"))} ›</button></div>${["fam", "com", "all", "en"].map(k => `<div class="ag-ch-pane${k === cur ? " on" : ""}" data-ag-chart="${k}" data-ag-ch-pane="${k}"><div class="ag-ch-sub"><small>${esc(TL("agd.ch." + k))}</small><span class="ag-delta" data-ag-delta="${k}"></span></div><div class="ag-svg" data-ag-svg="${k}" title="${esc(TL("agd.ch.openHint"))}"></div></div>`).join("")}</div>`; })()}<div class="ag-card ag-acts"><div class="ag-card-h"><b>☑ ${esc(TL('agd.acts'))}</b><small>${esc(TL('agd.actsEn'))}</small><button type="button" class="ag-mini" data-section-jump="calendar">${esc(TL('agd.showAll'))} ›</button></div>
       <div class="ag-tabs">${[['today', 'agd.t.today'], ['week', 'agd.t.week'], ['late', 'agd.t.late']].map(([k, l]) => `<button type="button" class="${agUi.tab === k ? 'on' : ''}" data-ag-tab="${k}">${esc(TL(l))} <span data-ag-cnt="${k}"></span></button>`).join('')}</div><div class="ag-list" data-ag-list><small>…</small></div></div></div>
       </div>
       <div class="ag-card ag-cal"><div class="ag-cal-h"><b>📅 ${esc(TL('agd.cal'))}</b><small>${esc(TL('agd.calEn'))}</small></div><div class="ag-cal-days" data-ag-cal></div></div>
@@ -850,6 +850,39 @@ var KXAPP;
             }
         }
         catch { } /* N2.6b+ (user): children see no shared money on My day */
+        void (async () => {
+            try {
+                const sps = await runtime.memberships.listSpaces();
+                const fam = sps.find((s) => s.kind === 'FAMILY');
+                const pe = fam ? await runtime.entities.get('ENERGY.PELLETS.' + fam.id).catch(() => null) : null;
+                const log = pe?.data?.log || [];
+                const old = host.querySelector('[data-ag-pelwarn]');
+                const stock = log.reduce((s, x) => s + (x.kind === 'IN' ? +x.kg : -x.kg), 0);
+                const outs = log.filter((x) => x.kind === 'OUT');
+                let perDay = 0;
+                if (outs.length >= 2) {
+                    const days = Math.max(1, (Date.parse(outs[outs.length - 1].date) - Date.parse(outs[0].date)) / 86400000);
+                    perDay = outs.slice(1).reduce((s, x) => s + (+x.kg), 0) / days;
+                }
+                const left = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay) : null;
+                if (left === null || left >= 14) {
+                    old?.remove();
+                    return;
+                }
+                const html = `⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(left)))} · ${esc(TL('pel.stock'))} ${Math.round(Math.max(0, stock))} kg`;
+                if (old) {
+                    old.innerHTML = html;
+                    return;
+                }
+                const d = document.createElement('div');
+                d.className = 'ag-pelwarn';
+                d.dataset.agPelwarn = '1';
+                d.innerHTML = html;
+                const kp = host.querySelector('.ag-kpis');
+                (kp || host.firstElementChild)?.insertAdjacentElement('beforebegin', d);
+            }
+            catch { }
+        })(); /* N2.6b+ (user): pellets running out → My day warning */
         set('topay', sumPay ? fmt(sumPay) : String(pay.length), pay.length ? `❗ ${pay.length} ${kxItemsWord(pay.length)}` : TL('agd.none'));
         const payday = items.filter(x => /výplat|mzd|salary/i.test(String(x.title || '')) && at(x) >= day0).sort((a, b) => at(a) - at(b))[0];
         set('payday', payday ? `${Math.ceil((at(payday) - day0) / D)} ${TL('agd.days')}` : '—', payday ? new Date(at(payday)).toLocaleDateString('cs-CZ') : TL('agd.setPayday'));
@@ -1001,7 +1034,7 @@ var KXAPP;
                 else if (r.kind === 'EXPENSE')
                     b.exp += r.amount;
             } return B; };
-            for (const [k, f] of [['fam', (r) => r.space !== 'COMPANY'], ['com', (r) => r.space === 'COMPANY'], ['all', () => true]]) {
+            for (const [k, f] of [['fam', (r) => r.space !== 'COMPANY'], ['com', (r) => r.space === 'COMPANY'], ['all', () => true], ['en', (r) => r.category === 'ENERGY' && r.kind === 'EXPENSE' && r.space !== 'COMPANY']]) {
                 const B = bucket(rows.filter(f), k);
                 const mx = Math.max(1, ...B.map(b => Math.max(b.inc, b.exp)));
                 const W = 300, H = 110, bw = W / B.length;
