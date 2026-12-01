@@ -2257,3 +2257,10 @@ html[data-kx-scheme="light"] body #inspector.open .ins-head.kx-hub-head :is(h1,h
 .ag-pelwarn{margin:8px 0;padding:10px 14px;border-radius:12px;border:1.5px solid #e6a141;background:color-mix(in srgb,#e6a141 12%,transparent);font-weight:700}html[data-kx-scheme="light"] .ag-pelwarn{color:#6b3c00}
 
 .kx-cmp-dhw .kx-ok{color:#5aa9ff;font-weight:700}.kx-cmp-dhw .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] .kx-cmp-dhw .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] .kx-cmp-dhw .kx-warn{color:#8f4f00}
+@media (max-width:760px){
+  .kx-fin-en-chart{gap:4px !important}
+  .kx-fin-en-chart .kx-en-bar{min-width:0 !important;flex:1 1 0}
+  .kx-fin-en-chart .kx-stk i{width:16px !important}
+  .kx-fin-en-chart .kx-en-bar:not(:nth-child(3n)) em{visibility:hidden}
+  .kx-fin-en-chart .kx-en-bar small{font-size:10px}
+}
