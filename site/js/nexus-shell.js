@@ -1046,13 +1046,17 @@ var KXAPP;
                 B.forEach((b, i) => { const x = i * bw + bw * 0.15, w = bw * 0.32; const sc = (v) => Math.sqrt(v / mx) * H; const hi = sc(b.inc), he = sc(b.exp); svg += `<rect x="${x}" y="${H - hi}" width="${w}" height="${hi}" rx="2" fill="${k === 'com' ? '#3aa0ff' : '#3aa0ff'}"/><rect x="${x + w + 1}" y="${H - he}" width="${w}" height="${he}" rx="2" fill="#e6a141"/>`; line += `${i ? 'L' : 'M'}${i * bw + bw / 2},${H / 2 - cums[i] / cmx * (H / 2 - 6)} `; });
                 if (k === 'all')
                     svg += `<path d="${line}" fill="none" stroke="#ffd34d" stroke-width="2"/>`;
-                svg += `</svg><div class="ag-leg"><span class="b">● ${esc(TL('agd.inc'))}</span><span class="${k === 'com' ? 'o' : 'r'}">● ${esc(TL('agd.exp'))}</span>${k === 'all' ? `<span class="y">● ${esc(TL('agd.bal'))}</span>` : ''}</div>`;
+                svg += `</svg><div class="ag-leg">${k === 'en' ? '' : `<span class="b">● ${esc(TL('agd.inc'))}</span>`}<span class="${k === 'com' ? 'o' : 'r'}">● ${esc(TL('agd.exp'))}</span>${k === 'all' ? `<span class="y">● ${esc(TL('agd.bal'))}</span>` : ''}</div>`;
                 const el2 = host.querySelector(`[data-ag-svg="${k}"]`);
                 if (el2)
                     el2.innerHTML = svg;
                 const inc = B.reduce((a, b) => a + b.inc, 0), exp = B.reduce((a, b) => a + b.exp, 0);
                 const dl = host.querySelector(`[data-ag-delta="${k}"]`);
-                if (dl && inc) {
+                if (dl && k === 'en') {
+                    dl.textContent = `Σ ${Math.round(exp).toLocaleString('cs-CZ')} K\u010d · ${TL('agd.ch.en31')}`;
+                    dl.className = 'ag-delta';
+                }
+                else if (dl && inc) {
                     const pc = Math.round((inc - exp) / inc * 100);
                     dl.textContent = `${pc >= 0 ? '+' : ''}${pc} % ${pc >= 0 ? '▲' : '▼'}`;
                     dl.className = 'ag-delta ' + (pc >= 0 ? 'up' : 'down');
