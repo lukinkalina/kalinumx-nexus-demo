@@ -329,13 +329,55 @@ var KXFinance;
             });
             return { rows: out, errors: parsed.errors, separator: parsed.separator, space: sp };
         };
-        reg('ACTION.FINANCE.IMPORT.PREVIEW', 'READ', async (p, c) => { const r = await importRows(p, c); return { rows: r.rows, errors: r.errors, separator: r.separator, ready: r.rows.filter((x) => !x.error).length }; });
+        /* N2.6b+ (user): a bank line with the same / similar amount as an already recorded movement of the month → offer up to 3 to link (no duplicate) */
+        const linkCands = async (rows, p, c) => {
+            let ex = [];
+            try {
+                ex = await svc.list({ spaceId: p.spaceId }, c);
+            }
+            catch { }
+            ex = ex.filter((m) => m.data && !m.data.bankConfirmed && m.data.source !== 'IMPORT' && m.data.category !== 'AREA_TRANSFER');
+            const taken = new Set();
+            return rows.map((x) => {
+                if (x.error || x.kind === 'TRANSFER')
+                    return [];
+                const tol = Math.max(5, Math.abs(+x.amount) * 0.01);
+                const mon = String(x.date).slice(0, 7);
+                return ex.filter((m) => m.data.kind === x.kind && String(m.data.currency) === String(x.currency) && String(m.data.date).slice(0, 7) === mon && Math.abs(Math.abs(+m.data.amount) - Math.abs(+x.amount)) <= tol)
+                    .map((m) => ({ id: m.id, date: m.data.date, amount: m.data.amount, currency: m.data.currency, counterparty: m.data.counterparty || '', note: m.data.note || '', dA: Math.abs(Math.abs(+m.data.amount) - Math.abs(+x.amount)), dD: Math.abs(Date.parse(m.data.date) - Date.parse(x.date)) / 86400000 }))
+                    .sort((a, b) => a.dA - b.dA || a.dD - b.dD).slice(0, 3).sort((a, b) => (taken.has(a.id) ? 1 : 0) - (taken.has(b.id) ? 1 : 0)).map((cd, i) => { if (i === 0) {
+                    if (taken.has(cd.id))
+                        return { ...cd, dup: true };
+                    taken.add(cd.id);
+                } return cd; });
+            });
+        }; /* each recorded movement is preselected for one bank line only */
+        reg('ACTION.FINANCE.IMPORT.PREVIEW', 'READ', async (p, c) => { const r = await importRows(p, c); const cands = await linkCands(r.rows, p, c); return { rows: r.rows.map((x, i) => ({ ...x, cands: cands[i] })), errors: r.errors, separator: r.separator, ready: r.rows.filter((x) => !x.error).length }; });
         reg('ACTION.FINANCE.IMPORT.APPLY', 'SAFE_WRITE', async (p, c) => {
             const r = await importRows(p, c);
             let saved = 0;
+            let linked = 0;
+            const links = p?.links || {};
+            const usedLinks = new Set();
+            let idx = -1;
             for (const x of r.rows) {
+                idx++;
                 if (x.error)
                     continue;
+                const lk = links[idx] || links[String(idx)];
+                if (lk && lk !== 'NEW' && !usedLinks.has(String(lk))) {
+                    usedLinks.add(String(lk));
+                    try {
+                        const cur = await core.entities.get(String(lk));
+                        if (cur && cur.type === T) {
+                            await spaceOf(cur.spaceIds[0], c.actorId);
+                            await core.entities.save({ ...cur, expectedRevision: cur.revision, data: { ...cur.data, bankConfirmed: true, bankDate: x.date, bankAmount: x.amount, bankCounterparty: x.counterparty || '', bankNote: x.note || '' } }, { ...c, appCode: OWNER });
+                            linked++;
+                            continue;
+                        }
+                    }
+                    catch { }
+                }
                 const data = { kind: x.kind, date: x.date, amount: x.amount, currency: x.currency, category: x.category, counterparty: x.counterparty, note: x.note, account: x.kind === 'TRANSFER' ? (x.account || '?') : x.account, toAccount: x.kind === 'TRANSFER' ? '?' : undefined, source: 'IMPORT' };
                 if (x.kind === 'TRANSFER') { /* N2.4y: a transfer from a statement has no target account – not lost, goes to „K zatřídění“ */
                     if (core.inbox) {
@@ -367,7 +409,7 @@ var KXFinance;
                     catch { }
                 }
             }
-            return { saved, skipped: r.rows.length - saved, errors: r.errors };
+            return { saved, linked, skipped: r.rows.length - saved - linked, errors: r.errors };
         });
         reg('ACTION.FINANCE.EXPORT_CSV', 'READ', async (p, c) => { const sp = await core.propagate.spaces(c.actorId); return csv((await svc.list(p, c)).filter((x) => !p.month || x.data.date.startsWith(p.month)), (id) => sp.find((s) => s.id === id)?.name || id); });
         core.finance = svc;
@@ -840,13 +882,17 @@ var KXFinanceHub;
                 impBox.innerHTML = `<section class="kx-lcard open" data-fin-import-preview><b>⇧ ${esc(st.imp.name)}</b> · ${esc(TL('fin.impReady', 'ready'))}: <b data-fin-imp-ready>${pv.ready}</b>${pv.errors.length ? ` · ${esc(TL('fin.impErrors', 'bad lines'))}: ${pv.errors.map((x) => x.line).join(', ')}` : ''}
           <div class="kx-calc-grid"><label class="kx-lf"><span>${esc(TL('fin.impSrc', 'Currency of the file (when missing)'))}</span><select data-fin-imp-src>${CODES.map((c) => `<option ${c === st.imp.src ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
           <label class="kx-lf"><span>${esc(TL('fin.impTo', 'Convert to'))}</span><select data-fin-imp-to><option value="">${esc(TL('fin.impKeep', 'keep currencies'))}</option>${CODES.map((c) => `<option ${c === st.imp.to ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
-          <table class="kx-calc-table"><tr><th>${esc(TL('fin.col.date', 'Date'))}</th><th>${esc(TL('fin.col.kind', 'Kind'))}</th><th>${esc(TL('fin.col.amount', 'Amount'))}</th><th>${esc(TL('fin.col.counterparty', 'Counterparty'))}</th><th></th></tr>${pv.rows.slice(0, 50).map((x) => `<tr class="${x.error ? 'kx-cell-warn' : ''}"><td>${esc(x.date)}</td><td>${esc(TL('fin.kind.' + x.kind, x.kind))}</td><td>${money(x.amount, x.currency)}${x.fx ? ` <small class="muted">(${money(x.fx.originalAmount, x.fx.originalCurrency)})</small>` : ''}</td><td>${esc(x.counterparty)}</td><td>${x.error ? esc(TL('fin.err.' + x.error, x.error)) : ''}</td></tr>`).join('')}</table>
+          <table class="kx-calc-table"><tr><th>${esc(TL('fin.col.date', 'Date'))}</th><th>${esc(TL('fin.col.kind', 'Kind'))}</th><th>${esc(TL('fin.col.amount', 'Amount'))}</th><th>${esc(TL('fin.col.counterparty', 'Counterparty'))}</th><th>${esc(TL('fin.lk.col', 'Link'))}</th><th></th></tr>${pv.rows.slice(0, 50).map((x, ix) => `<tr class="${x.error ? 'kx-cell-warn' : ''}"><td>${esc(x.date)}</td><td>${esc(TL('fin.kind.' + x.kind, x.kind))}</td><td>${money(x.amount, x.currency)}${x.fx ? ` <small class="muted">(${money(x.fx.originalAmount, x.fx.originalCurrency)})</small>` : ''}</td><td>${esc(x.counterparty)}</td><td>${(x.cands || []).length ? `<select data-fin-imp-link="${ix}" title="${esc(TL('fin.lk.help', 'The same or a similar amount is already recorded this month – link it instead of creating a duplicate'))}">${x.cands.map((cd) => `<option value="${esc(cd.id)}">🔗 ${esc(new Date(cd.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · ${money(cd.amount, cd.currency)} · ${esc(String(cd.counterparty || cd.note || '').slice(0, 30))}</option>`).join('')}<option ${x.cands[0]?.dup ? 'selected' : ''} value="NEW">➕ ${esc(TL('fin.lk.new', 'New movement'))}</option></select>` : ''}</td><td>${x.error ? esc(TL('fin.err.' + x.error, x.error)) : ''}</td></tr>`).join('')}</table>${pv.rows.some((x) => (x.cands || []).length) ? `<small class="muted">🔗 ${esc(TL('fin.lk.note', 'Lines with a similar recorded movement are linked to it (no duplicate); choose ➕ New movement when it is a different payment.'))}</small>` : ''}
           <button class="btn" data-fin-imp-apply ${pv.ready ? '' : 'disabled'}>${esc(TL('fin.impApply', 'Import'))} (${pv.ready})</button> <button class="btn ghost" data-fin-imp-cancel>${esc(TL('fin.impCancel', 'Cancel'))}</button></section>`;
                 impBox.querySelector('[data-fin-imp-src]').onchange = (e) => { st.imp.src = e.target.value; void showImport(); };
                 impBox.querySelector('[data-fin-imp-to]').onchange = (e) => { st.imp.to = e.target.value; void showImport(); };
                 impBox.querySelector('[data-fin-imp-cancel]').onclick = () => { st.imp = null; void showImport(); };
                 impBox.querySelector('[data-fin-imp-apply]').onclick = async () => { try {
-                    const r = await core.actions.invoke('ACTION.FINANCE.IMPORT.APPLY', { spaceId: st.space, text: st.imp.text, sourceCurrency: st.imp.src, convertTo: st.imp.to || undefined }, C);
+                    const links = {};
+                    impBox.querySelectorAll('[data-fin-imp-link]').forEach(sel => { links[String(sel.dataset.finImpLink)] = sel.value; });
+                    const r = await core.actions.invoke('ACTION.FINANCE.IMPORT.APPLY', { spaceId: st.space, text: st.imp.text, sourceCurrency: st.imp.src, convertTo: st.imp.to || undefined, links }, C);
+                    if (r?.linked)
+                        opts.onToast?.(TL('fin.lk.done', 'Linked with recorded movements') + ': ' + r.linked);
                     opts.onToast?.(`${TL('fin.impDone', 'Imported')}: ${r.saved}`);
                     st.imp = null;
                     void mountHub(root, core, opts);

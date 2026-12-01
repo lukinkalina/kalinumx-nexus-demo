@@ -1745,6 +1745,9 @@ var KXAPP;
         return; const root = ins.querySelector('[data-hub-root]'); if (!root || root.querySelector(':scope > .kx-hubx-help'))
         return; const d = document.createElement('details'); d.className = 'kit-help kx-hubx-help'; d.innerHTML = `<summary>ⓘ ${esc(TL('kit.help.hubTitle'))}</summary><ul>${[1, 2, 3, 4].map(i => `<li>${esc(TL(pref + '.' + i))}</li>`).join('')}</ul>`; root.insertAdjacentElement('afterbegin', d); }
     /* Czech plural: 1 položka, 2–4 položky, 0 / 5+ položek */
+    /* Czech plural of bags: 1 balík, 2–4 balíky, 0 / 5+ balíků, decimals balíku */
+    function kxBagsWord(n) { const a = Math.abs(n); if (Math.round(a * 100) / 100 !== Math.round(a))
+        return TL('pel.bag.dec'); const r = Math.round(a); return r === 1 ? TL('pel.bag.1') : r >= 2 && r <= 4 ? TL('pel.bag.2') : TL('pel.u.bags'); }
     function kxItemsWord(n) { const a = Math.abs(n); return a === 1 ? TL('agd.item1') : a >= 2 && a <= 4 ? TL('agd.items') : TL('agd.items5'); }
     /* N2.6b+ (user): PELLETS – price per tonne and per bag (15 kg), calculator kg ↔ bags ↔ tonnes both ways, purchase as a Finance expense */
     function kxPelletSweep() {
@@ -1763,13 +1766,13 @@ var KXAPP;
         d.className = 'kx-pellets';
         d.dataset.pellets = '1';
         d.innerHTML = `<summary>🪵 ${esc(TL('pel.title'))}</summary><div class="kx-pel-grid" data-keep-select>
-        <label class="kx-lf"><span>${esc(TL('pel.priceT'))}</span><input type="number" min="0" step="1" data-pel="priceT" value="${esc(String(S.priceT ?? ''))}" placeholder="8500"></label>
+        <label class="kx-lf"><span>${esc(TL('pel.palPrice'))}</span><input type="number" min="0" step="1" data-pel="palPrice" value="${esc(String(S.palPrice ?? ''))}" placeholder="11050"></label><label class="kx-lf"><span>${esc(TL('pel.palKg'))}</span><input type="number" min="1" step="1" data-pel="palKg" value="${esc(String(S.palKg ?? 975))}"></label><label class="kx-lf"><span>${esc(TL('pel.transport'))}</span><input type="number" min="0" step="1" data-pel="transport" value="${esc(String(S.transport ?? ''))}" placeholder="0"></label><label class="kx-lf"><span>${esc(TL('pel.date'))}</span><input type="date" data-pel="date" value="${new Date().toISOString().slice(0, 10)}"></label><label class="kx-lf"><span>${esc(TL('pel.priceT'))}</span><input type="number" min="0" step="1" data-pel="priceT" value="${esc(String(S.priceT ?? ''))}" placeholder="8500"></label>
         <label class="kx-lf"><span>${esc(TL('pel.priceBag'))}</span><input type="number" min="0" step="0.1" data-pel="priceBag" value="${esc(String(S.priceBag ?? ''))}" placeholder="139"></label>
         <label class="kx-lf"><span>${esc(TL('pel.bagKg'))}</span><input type="number" min="1" step="0.5" data-pel="bagKg" value="${esc(String(S.bagKg ?? 15))}"></label>
         <label class="kx-lf"><span>${esc(TL('pel.qty'))}</span><input type="number" min="0" step="0.01" data-pel="qty" value="${esc(String(S.qty ?? ''))}" placeholder="65"></label>
         <label class="kx-lf"><span>${esc(TL('pel.unit'))}</span><select data-pel="unit"><option value="bags" ${S.unit !== 'kg' && S.unit !== 't' ? 'selected' : ''}>${esc(TL('pel.u.bags'))}</option><option value="kg" ${S.unit === 'kg' ? 'selected' : ''}>kg</option><option value="t" ${S.unit === 't' ? 'selected' : ''}>${esc(TL('pel.u.t'))}</option></select></label>
         <label class="kx-lf"><span>${esc(TL('pel.supplier'))}</span><input type="text" data-pel="supplier" value="${esc(String(S.supplier ?? ''))}" placeholder="${esc(TL('pel.supplierPh'))}"></label>
-      </div><div class="kx-pel-out" data-pel-out></div><div class="kx-pel-act"><select data-pel="by"><option value="bag">${esc(TL('pel.byBag'))}</option><option value="t">${esc(TL('pel.byT'))}</option></select><button type="button" class="btn" data-pel-buy title="${esc(TL('pel.buyHelp'))}">💳 ${esc(TL('pel.buy'))}</button><small class="muted" data-pel-msg></small></div>`;
+      </div><div class="kx-pel-out" data-pel-out></div><div class="kx-pel-act"><select data-pel="by"><option value="bag">${esc(TL('pel.byBag'))}</option><option value="t">${esc(TL('pel.byT'))}</option></select><label class="kx-chk"><input type="checkbox" data-pel-withtr checked> ${esc(TL('pel.withTransport'))}</label><button type="button" class="btn" data-pel-buy title="${esc(TL('pel.buyHelp'))}">💳 ${esc(TL('pel.buy'))}</button><small class="muted" data-pel-msg></small></div><div class="kx-pel-stock" data-pel-stock></div>`;
         const anchor = root.querySelector(':scope > .kx-hubx-help');
         if (anchor)
             anchor.insertAdjacentElement('afterend', d);
@@ -1780,6 +1783,10 @@ var KXAPP;
         const fmtN = (x, dg = 2) => x.toLocaleString('cs-CZ', { maximumFractionDigits: dg });
         const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
         const calc = () => {
+            if (num('palPrice') > 0 && num('palKg') > 0 && document.activeElement !== v('priceT')) {
+                const pt = Math.round(num('palPrice') / num('palKg') * 1000);
+                v('priceT').value = String(pt);
+            }
             const bagKg = num('bagKg') || 15, qty = num('qty'), u = v('unit').value;
             const kg = u === 'kg' ? qty : u === 't' ? qty * 1000 : qty * bagKg;
             const bags = kg / bagKg, t = kg / 1000;
@@ -1787,19 +1794,67 @@ var KXAPP;
             const costT = t * pT, costB = bags * pB;
             const perKgT = pT / 1000, perKgB = pB / bagKg;
             const cheaper = pT && pB ? (perKgT < perKgB ? TL('pel.cheapT') : perKgB < perKgT ? TL('pel.cheapBag') : TL('pel.same')) : '';
-            d.querySelector('[data-pel-out]').innerHTML = qty ? `<div><b>${fmtN(kg, 1)} kg</b> = <b>${fmtN(bags, 2)}</b> ${esc(TL('pel.u.bags'))} (${fmtN(bagKg, 1)} kg) = <b>${fmtN(t, 3)} t</b></div>${pB ? `<div>${esc(TL('pel.byBag'))}: <b>${kc(costB)}</b> · ${fmtN(perKgB, 2)} Kč/kg</div>` : ''}${pT ? `<div>${esc(TL('pel.byT'))}: <b>${kc(costT)}</b> · ${fmtN(perKgT, 2)} Kč/kg</div>` : ''}${cheaper ? `<div>💡 ${esc(cheaper)}${pT && pB ? ` – ${esc(TL('pel.diff'))} ${kc(Math.abs(costT - costB))}` : ''}</div>` : ''}` : `<small class="muted">${esc(TL('pel.hint'))}</small>`;
+            d.querySelector('[data-pel-out]').innerHTML = qty ? `<div><b>${fmtN(kg, 1)} kg</b> = <b>${fmtN(bags, 2)}</b> ${esc(kxBagsWord(bags))} (${fmtN(bagKg, 1)} kg) = <b>${fmtN(t, 3)} t</b></div>${pB ? `<div>${esc(TL('pel.byBag'))}: <b>${kc(costB)}</b> · ${fmtN(perKgB, 2)} Kč/kg</div>` : ''}${pT ? `<div>${esc(TL('pel.byT'))}: <b>${kc(costT)}</b> · ${fmtN(perKgT, 2)} Kč/kg</div>` : ''}${num('transport') > 0 ? `<div>🚚 ${esc(TL('pel.withTransport'))}: ${pT ? `${esc(TL('pel.byT'))} <b>${kc(costT + num('transport'))}</b> · ${fmtN((costT + num('transport')) / Math.max(1, kg), 2)} Kč/kg` : ''}</div>` : ''}${cheaper ? `<div>💡 ${esc(cheaper)}${pT && pB ? ` – ${esc(TL('pel.diff'))} ${kc(Math.abs(costT - costB))}` : ''}</div>` : ''}` : `<small class="muted">${esc(TL('pel.hint'))}</small>`;
             try {
-                localStorage.setItem('kx.pellets.' + CURRENT_USER_ID, JSON.stringify({ priceT: v('priceT').value, priceBag: v('priceBag').value, bagKg: v('bagKg').value, qty: v('qty').value, unit: v('unit').value, supplier: v('supplier').value }));
+                localStorage.setItem('kx.pellets.' + CURRENT_USER_ID, JSON.stringify({ priceT: v('priceT').value, priceBag: v('priceBag').value, bagKg: v('bagKg').value, qty: v('qty').value, unit: v('unit').value, supplier: v('supplier').value, palPrice: v('palPrice').value, palKg: v('palKg').value, transport: v('transport').value }));
             }
             catch { }
             return { kg, bags, t, costT, costB };
         };
         d.querySelectorAll('[data-pel]').forEach(e => { e.addEventListener('input', calc); e.addEventListener('change', calc); });
         calc();
+        const PC = () => ({ ...lyCtx(), appCode: 'APP.KX.ENERGY' });
+        let famId = '';
+        const stLoad = async () => { if (!famId) {
+            const sps = await runtime.memberships.listSpaces();
+            famId = (sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID))?.id || '';
+        } return await runtime.entities.get('ENERGY.PELLETS.' + famId).catch(() => null); };
+        const stAdd = async (kind, kg, price) => { const cur = await stLoad(); const log = [...((cur?.data?.log) || []), { date: price?.date ? new Date(price.date + 'T12:00:00').toISOString() : new Date().toISOString(), kg, kind, ...(price ? { priceT: price.priceT, transport: price.transport, supplier: price.supplier } : {}) }].slice(-500); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, log } } : { id: 'ENERGY.PELLETS.' + famId, type: 'ENERGY.PELLETS', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.PELLETS/1', spaceIds: [famId], data: { log } }, PC()); await stDraw(); };
+        const stDraw = async () => {
+            const host = d.querySelector('[data-pel-stock]');
+            if (!host)
+                return;
+            const cur = await stLoad();
+            const log = (cur?.data?.log) || [];
+            const bagKg = num('bagKg') || 15;
+            const stock = log.reduce((s, x) => s + (x.kind === 'IN' ? +x.kg : -x.kg), 0);
+            const outs = log.filter(x => x.kind === 'OUT');
+            let perDay = 0;
+            if (outs.length >= 2) {
+                const days = Math.max(1, (Date.parse(outs[outs.length - 1].date) - Date.parse(outs[0].date)) / 86400000);
+                perDay = outs.slice(1).reduce((s, x) => s + (+x.kg), 0) / days;
+            }
+            const daysLeft = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay) : null;
+            const low = daysLeft !== null && daysLeft < 14;
+            host.innerHTML = `<b>📦 ${esc(TL('pel.stock'))}</b>: <b>${fmtN(Math.max(0, stock), 1)} kg</b> (${fmtN(Math.max(0, stock) / bagKg, 1)} ${esc(kxBagsWord(Math.round(Math.max(0, stock) / bagKg * 10) / 10))})${perDay ? ` · ${esc(TL('pel.perDay'))} ${fmtN(perDay, 1)} kg (${fmtN(perDay / bagKg, 2)} ${esc(kxBagsWord(Math.round(perDay / bagKg * 100) / 100))})` : ''}${daysLeft !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)))}</span>`}` : ` · <small class="muted">${esc(TL('pel.needLog'))}</small>`}
+          <div class="kx-pel-act"><button type="button" class="btn" data-pel-burn title="${esc(TL('pel.burnHelp'))}">🔥 ${esc(TL('pel.burn1'))}</button><input type="number" min="1" step="1" value="1" data-pel-burnn aria-label="${esc(TL('pel.burnN'))}" style="width:70px"><button type="button" class="btn ghost compact" data-pel-burnx title="${esc(TL('pel.burnHelp'))}">🔥 ${esc(TL('pel.burnN'))}</button><button type="button" class="btn ghost compact" data-pel-in title="${esc(TL('pel.inHelp'))}">＋ ${esc(TL('pel.inStock'))}</button></div>`;
+            {
+                const buys = log.filter(x => x.kind === 'IN' && x.priceT > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+                if (buys.length) {
+                    const mx = Math.max(...buys.map(x => (+x.priceT) + ((+x.transport || 0) / Math.max(0.001, x.kg / 1000))));
+                    const byYear = {};
+                    buys.forEach(x => { const y = String(x.date).slice(0, 4); (byYear[y] = byYear[y] || []).push(+x.priceT); });
+                    const ys = Object.keys(byYear).sort();
+                    const avg = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+                    const yoy = ys.length > 1 ? ((avg(byYear[ys[ys.length - 1]]) / avg(byYear[ys[ys.length - 2]]) - 1) * 100) : null;
+                    host.insertAdjacentHTML('beforeend', `<div class="kx-pel-hist"><b>📈 ${esc(TL('pel.hist'))}</b>${yoy !== null ? ` · ${esc(ys[ys.length - 1])} ${esc(TL('pel.vs'))} ${esc(ys[ys.length - 2])}: <b class="${yoy > 0 ? 'kx-warn' : 'kx-ok'}">${yoy > 0 ? '+' : ''}${fmtN(yoy, 1)} %</b>` : ''}<div class="kx-en-chart">${buys.slice(-16).map(x => { const pt = +x.priceT, tt = pt + ((+x.transport || 0) / Math.max(0.001, x.kg / 1000)); return `<div class="kx-en-bar" title="${esc(String(x.supplier || ''))}"><span class="kx-stk">${x.transport ? `<i class="tr" style="height:${Math.max(2, Math.round((tt - pt) / mx * 60))}px"></i>` : ''}<i style="height:${Math.max(4, Math.round(pt / mx * 60))}px"></i></span><small>${esc(fmtN(pt, 0))}</small><em>${esc(new Date(x.date).toLocaleDateString('cs-CZ', { month: 'numeric', year: '2-digit' }))}</em></div>`; }).join('')}</div><small class="muted">${esc(TL('pel.histNote'))}</small></div>`);
+                }
+            }
+            host.querySelector('[data-pel-burn]').onclick = () => void stAdd('OUT', bagKg).then(() => toast(TL('pel.burned').replace('{n}', '1')));
+            host.querySelector('[data-pel-burnx]').onclick = () => { const n = Math.max(1, Math.round(+host.querySelector('[data-pel-burnn]').value || 1)); void stAdd('OUT', n * bagKg).then(() => toast(TL('pel.burned').replace('{n}', String(n)))); };
+            host.querySelector('[data-pel-in]').onclick = () => { const r = calc(); if (!(r.kg > 0)) {
+                toast(TL('pel.needPrice'));
+                return;
+            } void stAdd('IN', r.kg, num('priceT') > 0 ? { priceT: num('priceT'), transport: num('transport'), date: String(v('date').value || new Date().toISOString().slice(0, 10)), supplier: String(v('supplier').value || '') } : undefined).then(() => toast(TL('pel.inDone').replace('{n}', fmtN(r.kg, 1)))); };
+        };
+        void stDraw().catch(() => { });
         d.querySelector('[data-pel-buy]').onclick = async () => {
             const r = calc();
             const by = v('by').value;
-            const amount = Math.round((by === 't' ? r.costT : r.costB) * 100) / 100;
+            const withTr = d.querySelector('[data-pel-withtr]')?.checked !== false;
+            const tr = withTr ? num('transport') : 0;
+            const amount = Math.round(((by === 't' ? r.costT : r.costB) + tr) * 100) / 100;
+            const pDate = String(v('date').value || new Date().toISOString().slice(0, 10));
             const msg = d.querySelector('[data-pel-msg]');
             if (!(amount > 0)) {
                 msg.textContent = TL('pel.needPrice');
@@ -1808,7 +1863,11 @@ var KXAPP;
             try {
                 const sps = await runtime.memberships.listSpaces();
                 const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
-                await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount, currency: 'CZK', category: 'ENERGY', counterparty: String(v('supplier').value || TL('pel.title')), note: `${TL('pel.noteP')} ${fmtN(r.bags, 2)} ${TL('pel.u.bags')} · ${fmtN(r.kg, 1)} kg` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: pDate, amount, currency: 'CZK', category: 'ENERGY', counterparty: String(v('supplier').value || TL('pel.title')), note: `${tr ? TL('pel.inclTr') + ' ' + kc(tr) + ' · ' : ''}${TL('pel.noteP')} ${fmtN(r.bags, 2)} ${kxBagsWord(Math.round(r.bags * 100) / 100)} · ${fmtN(r.kg, 1)} kg` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                try {
+                    await stAdd('IN', r.kg, { priceT: by === 't' ? num('priceT') : Math.round(num('priceBag') / (num('bagKg') || 15) * 1000), transport: num('transport'), date: pDate, supplier: String(v('supplier').value || '') });
+                }
+                catch { }
                 toast(TL('pel.bought').replace('{a}', kc(amount)));
                 msg.textContent = '';
             }
@@ -1818,7 +1877,7 @@ var KXAPP;
         };
     }
     /* N2.6b+ (user): ENERGY – price list (verified defaults, editable), meter readings with photo → consumption and cost (water split vodné / stočné), Finance expenses, suppliers to Contacts */
-    const KX_EN_DEF = { el: { label: 'E.ON · D02d', price: 3.539, priceFrom2027: 4.234, unit: 'kWh', fixed: 0, src: 'tzb-info / E.ON (bez fixace; od 1. 1. 2027 4,234 Kč/kWh)' }, water: { label: 'VAS a.s. · Znojmo', vodne: 72.21, stocne: 70.86, unit: 'm³', src: 'skrblik.cz – ceny 2026 vč. DPH' }, gas: { label: '', price: 0, unit: 'm³', src: '' } };
+    const KX_EN_DEF = { el: { label: 'E.ON · D25d', price: 7.3734, vt: 7.3734, nt: 4.61354, ntTimes: '1:45-5:45, 12:45-15:30, 21:15-22:30', unit: 'kWh', fixed: 0, src: 'faktura E.ON (uživatel): VT 7 373,40 a NT 4 613,54 Kč/MWh vč. DPH' }, water: { label: 'VAS a.s. · Znojmo', vodne: 72.21, stocne: 70.86, unit: 'm³', src: 'skrblik.cz – ceny 2026 vč. DPH' }, gas: { label: '', price: 0, unit: 'm³', src: '' } };
     const KX_EN_SUP = [{ k: 'el', name: 'E.ON Energie, a.s.', web: 'https://www.eon.cz', note: 'el' }, { k: 'water', name: 'Vodárenská akciová společnost, a.s.', web: 'https://www.vodarenska.cz', note: 'water' }, { k: 'pel', name: 'K-Produkt, s.r.o.', ico: '26280965', phone: '+420 515 282 000', email: 'prodejna@kprodukt.cz', web: 'https://www.kprodukt.cz', addr: 'Hakenova 3692/31, 669 02 Znojmo', note: 'pel' }, { k: 'pel', name: 'BIOMAC s.r.o.', web: 'https://www.biomac.cz', addr: 'Kotkova 3524/22, Znojmo', note: 'pel' }, { k: 'pel', name: 'Woodbrezany.com', addr: 'Břežany 241', note: 'pel' }];
     function kxEnLoad() { try {
         return JSON.parse(localStorage.getItem('kx.energy.' + CURRENT_USER_ID) || '{}') || {};
@@ -1870,6 +1929,12 @@ var KXAPP;
                 S.ro = (await runtime.memberships.roleFor(S.fam, CURRENT_USER_ID)) === 'READ';
             }
             catch { }
+            try {
+                const pe = await runtime.entities.get('ENERGY.PELLETS.' + S.fam).catch(() => null);
+                const bb = ((pe?.data?.log) || []).filter((x) => x.kind === 'IN' && x.priceT > 0).sort((x, y) => String(x.date).localeCompare(String(y.date)));
+                S.lastPel = bb.length ? Math.round(+bb[bb.length - 1].priceT / 10) / 100 : 0;
+            }
+            catch { }
         };
         const savePrices = async () => { const id = 'ENERGY.PRICES.' + S.fam; const cur = await runtime.entities.get(id).catch(() => null); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: S.prices } : { id, type: 'ENERGY.PRICES', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.PRICES/1', spaceIds: [S.fam], data: S.prices }, ECTX()); };
         const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
@@ -1879,18 +1944,28 @@ var KXAPP;
         box.className = 'kx-energy';
         const draw = () => {
             const P = S.prices;
-            const meters = [['el', TL('en.m.el'), 'kWh'], ['water', TL('en.m.water'), 'm³'], ['gas', TL('en.m.gas'), 'm³']];
+            const meters = [['elvt', TL('en.m.elvt'), 'kWh'], ['elnt', TL('en.m.elnt'), 'kWh'], ['el', TL('en.m.el'), 'kWh'], ['water', TL('en.m.water'), 'm³'], ['gas', TL('en.m.gas'), 'm³']];
             const rows = (k) => S.readings.filter((r) => r.k === k).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-            const cost = (k, used, days = 0) => { if (k === 'water')
-                return { vodne: used * (+P.water.vodne || 0), stocne: used * (+P.water.stocne || 0) }; const pr = P[k] || {}; const energy = used * ((+pr.price || 0) + (k === 'el' ? (+pr.dist || 0) : 0)); const fixed = (+pr.fixed || 0) * (days / 30.4375); return { total: energy + fixed, energy, fixed }; }; /* fixed monthly payments pro rata by the days between readings */
+            const HIST_KEYS = ['el.vt', 'el.nt', 'el.price', 'el.dist', 'water.vodne', 'water.stocne', 'gas.price'];
+            const pAt = (key, date) => { const [a, b] = key.split('.'); const cur = +(P[a]?.[b]) || 0; if (!date)
+                return cur; const H = (P.hist || []).filter((h) => h.k === key && String(h.d) <= String(date)); return H.length ? +H[H.length - 1].v : cur; };
+            const cost = (k, used, days = 0, date) => { if (k === 'water')
+                return { vodne: used * pAt('water.vodne', date), stocne: used * pAt('water.stocne', date) }; if (k === 'elvt' || k === 'elnt') {
+                const pe = P.el || {};
+                const unit = (k === 'elvt' ? (pAt('el.vt', date) || +pe.price || 0) : (pAt('el.nt', date) || +pe.price || 0)) + pAt('el.dist', date);
+                const energy = used * unit;
+                const fixed = k === 'elvt' ? (+pe.fixed || 0) * (days / 30.4375) : 0;
+                return { total: energy + fixed, energy, fixed };
+            } const pr = P[k] || {}; const energy = used * (pAt(k + '.price', date) + (k === 'el' ? pAt('el.dist', date) : 0)); const fixed = (+pr.fixed || 0) * (days / 30.4375); return { total: energy + fixed, energy, fixed }; }; /* fixed monthly payments pro rata by the days between readings */
             box.innerHTML = `<details class="kx-pellets" data-en-prices><summary>💡 ${esc(TL('en.prices'))}</summary><div class="kx-pel-grid" data-keep-select>
-          <label class="kx-lf"><span>${esc(TL('en.p.el'))}</span><input type="number" step="0.001" data-enp="el.price" value="${esc(String(P.el.price))}"></label>
+          <label class="kx-lf"><span>${esc(TL('en.p.vt'))}</span><input type="number" step="0.0001" data-enp="el.vt" value="${esc(String(P.el.vt ?? P.el.price))}"></label><label class="kx-lf"><span>${esc(TL('en.p.nt'))}</span><input type="number" step="0.0001" data-enp="el.nt" value="${esc(String(P.el.nt ?? P.el.price))}"></label><label class="kx-lf kx-lf-wide"><span>${esc(TL('en.p.ntTimes'))}</span><input type="text" data-enpt="el.ntTimes" value="${esc(String(P.el.ntTimes || ''))}" placeholder="1:45-5:45, 12:45-15:30"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.elDist'))}</span><input type="number" step="0.001" data-enp="el.dist" value="${esc(String(P.el.dist || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.elFixed'))}</span><input type="number" step="1" data-enp="el.fixed" value="${esc(String(P.el.fixed || 0))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.vodne'))}</span><input type="number" step="0.01" data-enp="water.vodne" value="${esc(String(P.water.vodne))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.stocne'))}</span><input type="number" step="0.01" data-enp="water.stocne" value="${esc(String(P.water.stocne))}"></label>
           <label class="kx-lf"><span>${esc(TL('en.p.advEl'))}</span><input type="number" step="1" data-enp="el.adv" value="${esc(String(P.el.adv || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.advWater'))}</span><input type="number" step="1" data-enp="water.adv" value="${esc(String(P.water.adv || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gas'))}</span><input type="number" step="0.01" data-enp="gas.price" value="${esc(String(P.gas.price || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.gasFixed'))}</span><input type="number" step="1" data-enp="gas.fixed" value="${esc(String(P.gas.fixed || 0))}"></label><label class="kx-lf"><span>${esc(TL('en.p.advGas'))}</span><input type="number" step="1" data-enp="gas.adv" value="${esc(String(P.gas.adv || 0))}"></label></div>
-          <small class="muted">ⓘ ${esc(TL('en.p.note'))}</small></details>
-          <details class="kx-pellets" data-en-read open><summary>📟 ${esc(TL('en.read'))}</summary><div class="kx-pel-grid" data-keep-select>
+          <div class="kx-pel-act"><label class="kx-lf"><span>${esc(TL('en.p.from'))}</span><input type="date" data-en-from value="${new Date().toISOString().slice(0, 10)}"></label><small class="muted">${esc(TL('en.p.fromHelp'))}</small></div><div data-en-phist></div><small class="muted">ⓘ ${esc(TL('en.p.note'))}</small></details>
+          <details class="kx-pellets" data-en-read open><summary>📟 ${esc(TL('en.read'))}</summary>${(() => { const segs = String(P.el.ntTimes || '').split(',').map((x) => x.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/)).filter(Boolean); if (!segs.length)
+                return ''; const now = new Date(); const m = now.getHours() * 60 + now.getMinutes(); const cur = segs.find((s) => { const a = +s[1] * 60 + +s[2], b = +s[3] * 60 + +s[4]; return m >= a && m < b; }); const next = segs.map((s) => +s[1] * 60 + +s[2]).filter((a) => a > m).sort((a, b) => a - b)[0]; const hm = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; return `<div class="kx-en-tariff ${cur ? 'nt' : 'vt'}">${cur ? `🌙 ${esc(TL('en.nowNT'))} ${esc(TL('en.until'))} ${hm(+cur[3] * 60 + +cur[4])}` : `☀ ${esc(TL('en.nowVT'))}${next !== undefined ? ` · ${esc(TL('en.ntFrom'))} ${hm(next)}` : ''}`} · <small class="muted">${esc(TL('en.ntTip'))}</small></div>`; })()}<div class="kx-pel-grid" data-keep-select>
           <label class="kx-lf"><span>${esc(TL('en.meter'))}</span><select data-enr="k">${meters.map(([k, l, u]) => `<option value="${k}">${esc(l)} (${u})</option>`).join('')}</select></label>
           <label class="kx-lf"><span>${esc(TL('en.date'))}</span><input type="date" data-enr="date" value="${new Date().toISOString().slice(0, 10)}"></label>
           <label class="kx-lf"><span>${esc(TL('en.value'))}</span><input type="number" step="0.001" data-enr="value" placeholder="12345,6"></label>
@@ -1913,7 +1988,7 @@ var KXAPP;
                     const yUse = perDay * 365;
                     const yc = cost(k, yUse, 365);
                     const yCost = k === 'water' ? yc.vodne + yc.stocne : yc.total;
-                    const adv = (+(P[k]?.adv) || 0) * 12;
+                    const adv = (k === 'elvt' ? (+(P.el?.adv) || 0) : k === 'elnt' ? 0 : (+(P[k]?.adv) || 0)) * 12;
                     const diff = adv - yCost;
                     est = `<div class="kx-en-est">📈 ${esc(TL('en.est'))}: <b>${esc(nf(yUse, 1))} ${u}</b> · <b>${kc(yCost)}</b>${adv ? ` · ${esc(TL('en.advYear'))} ${kc(adv)} → ${diff >= 0 ? `<span class="kx-ok">✓ ${esc(TL('en.over'))} ${kc(diff)}</span>` : `<span class="kx-warn">⚠ ${esc(TL('en.under'))} ${kc(-diff)}</span>`}` : ` · <small class="muted">${esc(TL('en.advHint'))}</small>`}<br><small class="muted">${esc(TL('en.estNote').replace('{d}', String(span)))}</small></div>`;
                 }
@@ -1921,14 +1996,30 @@ var KXAPP;
                     const prev = rs[i - 1];
                     const used = prev ? Math.max(0, r.value - prev.value) : 0;
                     const days = prev ? Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)) : 0;
-                    const c = prev ? cost(k, used, days) : null;
+                    const c = prev ? cost(k, used, days, r.date) : null;
                     const tot = c ? (k === 'water' ? c.vodne + c.stocne : c.total) : 0;
                     return `<div class="kx-en-row">${r.photo ? `<img src="${esc(r.photo)}" alt="" class="kx-en-ph">` : '<span class="kx-en-ph"></span>'}<span>${esc(new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(nf(r.value))} ${u}</b></span><span>${prev ? `${esc(TL('en.used'))} ${esc(nf(used))} ${u}${tot ? ` · ${k === 'water' ? `${esc(TL('en.vodne'))} ${kc(c.vodne)} + ${esc(TL('en.stocne'))} ${kc(c.stocne)} = ` : (c.fixed > 0 ? `${esc(TL('en.energy'))} ${kc(c.energy)} + ${esc(TL('en.fixed'))} ${kc(c.fixed)} (${days} ${esc(TL('en.days'))}) = ` : '')}<b>${kc(tot)}</b>` : ''}` : `<small class="muted">${esc(TL('en.first'))}</small>`}</span>${prev && tot ? `<button type="button" class="btn ghost compact" data-en-fin="${esc(r.id)}" title="${esc(TL('en.finHelp'))}">💳 ${esc(TL('en.fin'))}</button>` : ''}<button type="button" class="btn ghost compact" data-en-del="${esc(r.id)}" title="${esc(TL('en.delHelp'))}">🗑</button></div>`;
                 }).join('')}</div>`;
             }).join('')}
           </details>
-          <details class="kx-pellets" data-en-sup><summary>🏪 ${esc(TL('en.sup'))}</summary>${KX_EN_SUP.map((s, i) => `<div class="kx-en-row"><span><b>${esc(s.name)}</b> · ${esc(TL('en.s.' + s.note))}</span><span class="muted">${esc([s.addr, s.phone, s.email].filter(Boolean).join(' · '))}${s.web ? ` · <a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https:\/\//, ''))}</a>` : ''}</span><button type="button" class="btn ghost compact" data-en-ct="${i}" title="${esc(TL('en.ctHelp'))}">📇 ${esc(TL('en.ct'))}</button></div>`).join('')}<small class="muted">ⓘ ${esc(TL('en.supNote'))}</small></details>`;
-            box.querySelectorAll('[data-enp]').forEach(inp => inp.onchange = async () => { const [a, b] = String(inp.dataset.enp).split('.'); S.prices[a][b] = parseFloat(String(inp.value).replace(',', '.')) || 0; try {
+          <details class="kx-pellets" data-en-cmp><summary>⚖ ${esc(TL('cmp.title'))}</summary><div data-en-cmpbody></div></details><details class="kx-pellets" data-en-ai><summary>🤖 ${esc(TL('ai.title'))}</summary><p class="muted">${esc(TL('ai.help'))}</p><div class="kx-pel-act"><button type="button" class="btn" data-en-ai-copy title="${esc(TL('ai.copyHelp'))}">📋 ${esc(TL('ai.copy'))}</button><button type="button" class="btn ghost" data-en-ai-dl title="${esc(TL('ai.dlHelp'))}">⬇ ${esc(TL('ai.dl'))}</button><small class="muted" data-en-ai-msg></small></div></details><details class="kx-pellets" data-en-sup><summary>🏪 ${esc(TL('en.sup'))}</summary>${KX_EN_SUP.map((s, i) => `<div class="kx-en-row"><span><b>${esc(s.name)}</b> · ${esc(TL('en.s.' + s.note))}</span><span class="muted">${esc([s.addr, s.phone, s.email].filter(Boolean).join(' · '))}${s.web ? ` · <a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https:\/\//, ''))}</a>` : ''}</span><button type="button" class="btn ghost compact" data-en-ct="${i}" title="${esc(TL('en.ctHelp'))}">📇 ${esc(TL('en.ct'))}</button></div>`).join('')}<small class="muted">ⓘ ${esc(TL('en.supNote'))}</small></details>`;
+            box.querySelectorAll('[data-enpt]').forEach(inp => inp.onchange = async () => { const [a, b] = String(inp.dataset.enpt).split('.'); S.prices[a][b] = String(inp.value || '').slice(0, 200); try {
+                await savePrices();
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } draw(); });
+            box.querySelectorAll('[data-enp]').forEach(inp => inp.onchange = async () => { const [a, b] = String(inp.dataset.enp).split('.'); const nv = parseFloat(String(inp.value).replace(',', '.')) || 0; const old = +S.prices[a][b] || 0; const from = String(box.querySelector('[data-en-from]')?.value || new Date().toISOString().slice(0, 10)); if (HIST_KEYS.includes(a + '.' + b)) {
+                const H = (S.prices.hist = S.prices.hist || []);
+                if (!H.some((h) => h.k === a + '.' + b))
+                    H.push({ d: '2000-01-01', k: a + '.' + b, v: old });
+                const i0 = H.findIndex((h) => h.k === a + '.' + b && h.d === from);
+                if (i0 >= 0)
+                    H[i0].v = nv;
+                else
+                    H.push({ d: from, k: a + '.' + b, v: nv });
+                H.sort((x, y) => String(x.d).localeCompare(String(y.d)));
+            } S.prices[a][b] = nv; try {
                 await savePrices();
             }
             catch (er) {
@@ -1995,17 +2086,17 @@ var KXAPP;
                 if (!prev)
                     return;
                 const used = Math.max(0, r.value - prev.value);
-                const c = cost(r.k, used, Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)));
+                const c = cost(r.k, used, Math.max(0, Math.round((Date.parse(r.date) - Date.parse(prev.date)) / 86400000)), r.date);
                 try {
                     const sps = await runtime.memberships.listSpaces();
                     const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
                     const C2 = { ...lyCtx(), appCode: 'APP.KX.FINANCE' };
                     const per = `${new Date(prev.date + 'T12:00:00').toLocaleDateString('cs-CZ')} – ${new Date(r.date + 'T12:00:00').toLocaleDateString('cs-CZ')}`;
-                    const items = r.k === 'water' ? [[TL('en.vodne'), c.vodne, P.water.label], [TL('en.stocne'), c.stocne, P.water.label]] : [[r.k === 'el' ? TL('en.m.el') : TL('en.m.gas'), c.total, P[r.k]?.label || '']];
+                    const items = r.k === 'water' ? [[TL('en.vodne'), c.vodne, P.water.label], [TL('en.stocne'), c.stocne, P.water.label]] : [[r.k === 'elvt' ? TL('en.m.elvt') : r.k === 'elnt' ? TL('en.m.elnt') : r.k === 'el' ? TL('en.m.el') : TL('en.m.gas'), c.total, (r.k === 'gas' ? P.gas?.label : P.el?.label) || '']];
                     for (const [what, amt, who] of items) {
                         if (!(amt > 0))
                             continue;
-                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: r.date, amount: Math.round(amt * 100) / 100, currency: 'CZK', category: 'ENERGY', counterparty: String(who || what), note: `${what} · ${nf(used)} ${r.k === 'el' ? 'kWh' : 'm³'} · ${per}` } }, C2);
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: r.date, amount: Math.round(amt * 100) / 100, currency: 'CZK', category: 'ENERGY', counterparty: String(who || what), note: `${what} · ${nf(used)} ${r.k === 'water' || r.k === 'gas' ? 'm³' : 'kWh'} · ${per}` } }, C2);
                     }
                     toast(TL('en.finDone'));
                 }
@@ -2013,6 +2104,89 @@ var KXAPP;
                     toast(String(er?.message || er));
                 }
             });
+            {
+                const ph = box.querySelector('[data-en-phist]');
+                const H = (P.hist || []).filter((x) => x.d !== '2000-01-01');
+                if (ph && H.length) {
+                    const lab = { 'el.vt': TL('en.h.vt'), 'el.nt': TL('en.h.nt'), 'el.price': TL('en.h.el'), 'water.vodne': TL('en.vodne'), 'water.stocne': TL('en.stocne'), 'gas.price': TL('en.h.gas'), 'el.dist': TL('en.h.dist') };
+                    const keys = [...new Set(H.map((x) => x.k))];
+                    ph.innerHTML = `<b>📈 ${esc(TL('en.h.title'))}</b>` + keys.map((k) => { const all = (P.hist || []).filter((x) => x.k === k); const mx = Math.max(...all.map((x) => +x.v), 0.0001); return `<div class="kx-en-hrow"><span>${esc(lab[k] || k)}</span><div class="kx-en-chart">${all.map((x) => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(+x.v / mx * 44))}px"></i><small>${esc(nf(+x.v, 2))}</small><em>${x.d === '2000-01-01' ? esc(TL('en.h.before')) : esc(new Date(x.d + 'T12:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: '2-digit' }))}</em></div>`).join('')}</div></div>`; }).join('');
+                }
+            }
+            /* ⚖ heating + hot water comparison – user's own figures, verified 2026 defaults (editable) */
+            {
+                const lastPel = +(S.lastPel || 0);
+                const C0 = { pelKgYear: 5000, pelMin: 4500, pelMax: 5500, pelKwhKg: 4.8, pelEff: 90, elDirect: 8, hpEl: 5.2, hpCop: 3, gas: 2.4, gasEff: 95, wood: 1, dhwL: 240, elWater: +(S.prices.el?.nt || 6), summerDays: 150, ...(S.prices.cmp || {}) };
+                C0.pelPerKg = lastPel || C0.pelPerKg || 11.33;
+                if (!C0.dhwL)
+                    C0.dhwL = 240;
+                const host = box.querySelector('[data-en-cmpbody]');
+                const F = (k, lab, step = '0.01') => `<label class="kx-lf"><span>${esc(TL(lab))}</span><input type="number" step="${step}" data-cmp="${k}" value="${esc(String(C0[k]))}"></label>`;
+                const calcCmp = () => {
+                    const g = (k) => { const e = host.querySelector(`[data-cmp="${k}"]`); const v = parseFloat(String(e?.value ?? C0[k]).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+                    const heat = g('pelKgYear') * g('pelKwhKg') * (g('pelEff') / 100);
+                    const rows = [[TL('cmp.pel'), g('pelKgYear') * g('pelPerKg')], [TL('cmp.hp'), heat / Math.max(0.1, g('hpCop')) * g('hpEl')], [TL('cmp.gas'), heat / (Math.max(1, g('gasEff')) / 100) * g('gas')], [TL('cmp.wood'), heat * g('wood')], [TL('cmp.el'), heat * g('elDirect')]];
+                    rows.sort((a, b) => a[1] - b[1]);
+                    const mx = Math.max(...rows.map(r => r[1]), 1);
+                    const pelCost = g('pelKgYear') * g('pelPerKg');
+                    const dhw = g('dhwL') * 45 * 1.163 / 1000 * 1.15;
+                    const dhwEl = dhw * g('elWater');
+                    const dhwPel = dhw / 0.85 / (g('pelKwhKg') * g('pelEff') / 100) * g('pelPerKg');
+                    host.querySelector('[data-cmp-out]').innerHTML = `<div>🔥 ${esc(TL('cmp.heat'))}: <b>${nf(heat, 0)} kWh</b> ${esc(TL('cmp.perYear'))}${g('pelMin') && g('pelMax') ? ` · 🪵 ${esc(TL('cmp.range'))} ${nf(g('pelMin') / 1000, 1)}–${nf(g('pelMax') / 1000, 1)} t: <b>${kc(g('pelMin') * g('pelPerKg'))} – ${kc(g('pelMax') * g('pelPerKg'))}</b>` : ''}</div>${rows.map(([n, v]) => `<div class="kx-cmp-row"><span>${esc(n)}</span><i style="width:${Math.max(3, Math.round(v / mx * 100))}%"></i><b>${kc(v)}</b><small>${v > pelCost + 1 ? '+' + kc(v - pelCost) : v < pelCost - 1 ? '−' + kc(pelCost - v) : '='} ${esc(TL('cmp.vsPel'))}</small></div>`).join('')}
+              <div class="kx-cmp-dhw">🚿 ${esc(TL('cmp.dhw'))}: <b>${nf(dhw, 1)} kWh</b>/${esc(TL('cmp.day'))} · ${esc(TL('cmp.dhwEl'))} <b>${kc(dhwEl)}</b>/${esc(TL('cmp.day'))} (${kc(dhwEl * 30)}/${esc(TL('cmp.month'))}) · ${esc(TL('cmp.dhwTank'))} <b>${kc(dhwPel)}</b>/${esc(TL('cmp.day'))} (${kc(dhwPel * 30)}/${esc(TL('cmp.month'))})<br><small class="muted">${esc(TL('cmp.summer').replace('{d}', String(g('summerDays'))).replace('{e}', kc(dhwEl * g('summerDays'))))}</small></div>
+              <small class="muted">ⓘ ${esc(TL('cmp.src'))}</small>`;
+                    S.prices.cmp = {};
+                    ['pelKgYear', 'pelMin', 'pelMax', 'pelPerKg', 'pelKwhKg', 'pelEff', 'elDirect', 'hpEl', 'hpCop', 'gas', 'gasEff', 'wood', 'dhwL', 'elWater', 'summerDays'].forEach(k => S.prices.cmp[k] = g(k));
+                };
+                if (host) {
+                    host.innerHTML = `<div class="kx-pel-grid" data-keep-select>${F('pelKgYear', 'cmp.f.pelKg', '10')}${F('pelMin', 'cmp.f.pelMin', '10')}${F('pelMax', 'cmp.f.pelMax', '10')}${F('pelPerKg', 'cmp.f.pelPrice')}${F('pelKwhKg', 'cmp.f.pelKwh', '0.1')}${F('pelEff', 'cmp.f.pelEff', '1')}${F('hpEl', 'cmp.f.hpEl')}${F('hpCop', 'cmp.f.hpCop', '0.1')}${F('gas', 'cmp.f.gas')}${F('gasEff', 'cmp.f.gasEff', '1')}${F('wood', 'cmp.f.wood')}${F('elDirect', 'cmp.f.el')}${F('dhwL', 'cmp.f.dhwL', '10')}${F('elWater', 'cmp.f.elWater')}${F('summerDays', 'cmp.f.summer', '1')}</div><div class="kx-cmp-out" data-cmp-out></div>`;
+                    host.querySelectorAll('[data-cmp]').forEach(e => { e.oninput = calcCmp; e.onchange = () => { calcCmp(); void savePrices().catch(() => { }); }; });
+                    calcCmp();
+                }
+            }
+            /* 🤖 export of the household energy data for an AI analysis (Markdown) */
+            const aiText = async () => {
+                const P = S.prices;
+                const L = [];
+                L.push(`# ${TL('ai.h1')} – ${new Date().toLocaleDateString('cs-CZ')}`, '', `## ${TL('ai.hPrices')}`, `- ${TL('en.p.el')}: ${P.el.price} · ${TL('en.p.elDist')}: ${P.el.dist || 0} · ${TL('en.p.elFixed')}: ${P.el.fixed || 0} · ${TL('en.p.advEl')}: ${P.el.adv || 0}`, `- ${TL('en.p.vodne')}: ${P.water.vodne} · ${TL('en.p.stocne')}: ${P.water.stocne} · ${TL('en.p.advWater')}: ${P.water.adv || 0}`, `- ${TL('en.p.gas')}: ${P.gas.price || 0} · ${TL('en.p.gasFixed')}: ${P.gas.fixed || 0}`, '');
+                L.push(`## ${TL('ai.hReadings')}`, `| ${TL('en.meter')} | ${TL('en.date')} | ${TL('en.value')} |`, '|---|---|---|');
+                for (const r of [...S.readings].sort((a, b) => String(a.k + a.date).localeCompare(String(b.k + b.date))))
+                    L.push(`| ${r.k === 'el' ? TL('en.m.el') + ' (kWh)' : r.k === 'water' ? TL('en.m.water') + ' (m³)' : TL('en.m.gas') + ' (m³)'} | ${r.date} | ${r.value} |`);
+                try {
+                    const pe = await runtime.entities.get('ENERGY.PELLETS.' + S.fam).catch(() => null);
+                    const lg = pe?.data?.log || [];
+                    if (lg.length) {
+                        const inn = lg.filter(x => x.kind === 'IN').reduce((s, x) => s + (+x.kg), 0), out = lg.filter(x => x.kind === 'OUT').reduce((s, x) => s + (+x.kg), 0);
+                        L.push('', `## ${TL('ai.hPellets')}`, `- ${TL('ai.pelIn')}: ${inn} kg · ${TL('ai.pelOut')}: ${out} kg · ${TL('pel.stock')}: ${inn - out} kg · ${TL('ai.pelFirst')}: ${String(lg[0].date).slice(0, 10)}`);
+                    }
+                }
+                catch { }
+                if (P.cmp) {
+                    L.push('', `## ${TL('ai.hCmp')}`, ...Object.entries(P.cmp).map(([k, v]) => `- ${k}: ${v}`));
+                }
+                try {
+                    const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.LIST', { spaceId: S.fam }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                    const en = mv.filter((m) => m.data?.category === 'ENERGY' && m.data?.kind === 'EXPENSE').sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)));
+                    if (en.length) {
+                        L.push('', `## ${TL('ai.hFin')}`, `| ${TL('en.date')} | Kč | ${TL('ai.who')} | ${TL('ai.what')} |`, '|---|---|---|---|');
+                        for (const m of en.slice(-60))
+                            L.push(`| ${m.data.date} | ${m.data.amount} | ${m.data.kxControls?.sensitive ? '🔒' : String(m.data.counterparty || '')} | ${m.data.kxControls?.sensitive ? '' : String(m.data.note || '')} |`);
+                    }
+                }
+                catch { }
+                L.push('', `## ${TL('ai.hAsk')}`, TL('ai.prompt'));
+                return L.join('\n');
+            };
+            const aiMsg = (m) => { const e = box.querySelector('[data-en-ai-msg]'); if (e)
+                e.textContent = m; };
+            box.querySelector('[data-en-ai-copy]').onclick = async () => { const tx = await aiText(); try {
+                await navigator.clipboard.writeText(tx);
+                aiMsg(TL('ai.copied'));
+            }
+            catch {
+                aiMsg(TL('ai.copyFail'));
+            } };
+            box.querySelector('[data-en-ai-dl]').onclick = async () => { const tx = await aiText(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tx], { type: 'text/markdown' })); a.download = `nexus-energie-${new Date().toISOString().slice(0, 10)}.md`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); aiMsg(TL('ai.downloaded')); };
             box.querySelectorAll('[data-en-ct]').forEach(b => b.onclick = async () => {
                 const s = KX_EN_SUP[Number(b.dataset.enCt)];
                 try {
