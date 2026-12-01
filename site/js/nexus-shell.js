@@ -2153,7 +2153,7 @@ var KXAPP;
             /* ⚖ heating + hot water comparison – user's own figures, verified 2026 defaults (editable) */
             {
                 const lastPel = +(S.lastPel || 0);
-                const C0 = { pelKgYear: 5000, pelMin: 4500, pelMax: 5500, pelKwhKg: 4.8, pelEff: 90, elDirect: 8, hpEl: 5.2, hpCop: 3, gas: 2.4, gasEff: 95, wood: 1, dhwL: 240, elWater: +(S.prices.el?.nt || 6), summerDays: 150, ...(S.prices.cmp || {}) };
+                const C0 = { pelKgYear: 5000, pelMin: 4500, pelMax: 5500, pelKwhKg: 4.8, pelEff: 90, elDirect: 8, hpEl: 5.2, hpCop: 3, gas: 2.4, gasEff: 95, wood: 1, dhwL: 240, tHot: 70, tCold: 10, boilers: 3, lossB: 1.2, heatsWk: 7, boilerKw: 2, elWater: +(S.prices.el?.nt || 6), summerDays: 150, ...(S.prices.cmp || {}) };
                 C0.pelPerKg = lastPel || C0.pelPerKg || 11.33;
                 if (!C0.dhwL)
                     C0.dhwL = 240;
@@ -2166,17 +2166,21 @@ var KXAPP;
                     rows.sort((a, b) => a[1] - b[1]);
                     const mx = Math.max(...rows.map(r => r[1]), 1);
                     const pelCost = g('pelKgYear') * g('pelPerKg');
-                    const dhw = g('dhwL') * 45 * 1.163 / 1000 * 1.15;
+                    const heatUp = g('dhwL') * Math.max(0, g('tHot') - g('tCold')) * 1.163 / 1000;
+                    const dhw = heatUp * (Math.max(0, g('heatsWk')) / 7) + Math.max(0, g('boilers')) * Math.max(0, g('lossB'));
+                    const hrs = g('boilers') * g('boilerKw') > 0 ? heatUp / (g('boilers') * g('boilerKw')) : 0;
+                    const ntSeg = String(S.prices.el?.ntTimes || '').split(',').map((x) => x.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/)).filter(Boolean).map((m) => ((+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2])) / 60);
+                    const ntMax = ntSeg.length ? Math.max(...ntSeg) : 0;
                     const dhwEl = dhw * g('elWater');
                     const dhwPel = dhw / 0.85 / (g('pelKwhKg') * g('pelEff') / 100) * g('pelPerKg');
                     host.querySelector('[data-cmp-out]').innerHTML = `<div>🔥 ${esc(TL('cmp.heat'))}: <b>${nf(heat, 0)} kWh</b> ${esc(TL('cmp.perYear'))}${g('pelMin') && g('pelMax') ? ` · 🪵 ${esc(TL('cmp.range'))} ${nf(g('pelMin') / 1000, 1)}–${nf(g('pelMax') / 1000, 1)} t: <b>${kc(g('pelMin') * g('pelPerKg'))} – ${kc(g('pelMax') * g('pelPerKg'))}</b>` : ''}</div>${rows.map(([n, v]) => `<div class="kx-cmp-row"><span>${esc(n)}</span><i style="width:${Math.max(3, Math.round(v / mx * 100))}%"></i><b>${kc(v)}</b><small>${v > pelCost + 1 ? '+' + kc(v - pelCost) : v < pelCost - 1 ? '−' + kc(pelCost - v) : '='} ${esc(TL('cmp.vsPel'))}</small></div>`).join('')}
-              <div class="kx-cmp-dhw">🚿 ${esc(TL('cmp.dhw'))}: <b>${nf(dhw, 1)} kWh</b>/${esc(TL('cmp.day'))} · ${esc(TL('cmp.dhwEl'))} <b>${kc(dhwEl)}</b>/${esc(TL('cmp.day'))} (${kc(dhwEl * 30)}/${esc(TL('cmp.month'))}) · ${esc(TL('cmp.dhwTank'))} <b>${kc(dhwPel)}</b>/${esc(TL('cmp.day'))} (${kc(dhwPel * 30)}/${esc(TL('cmp.month'))})<br><small class="muted">${esc(TL('cmp.summer').replace('{d}', String(g('summerDays'))).replace('{e}', kc(dhwEl * g('summerDays'))))}</small></div>
+              <div class="kx-cmp-dhw">🚿 ${esc(TL('cmp.dhw'))}: <b>${nf(dhw, 1)} kWh</b>/${esc(TL('cmp.day'))} · ${esc(TL('cmp.dhwEl'))} <b>${kc(dhwEl)}</b>/${esc(TL('cmp.day'))} (${kc(dhwEl * 30)}/${esc(TL('cmp.month'))}) · ${esc(TL('cmp.dhwTank'))} <b>${kc(dhwPel)}</b>/${esc(TL('cmp.day'))} (${kc(dhwPel * 30)}/${esc(TL('cmp.month'))})<br><small>🔌 ${esc(TL('cmp.heatUp').replace('{k}', nf(heatUp, 1)).replace('{t}', String(g('tHot'))).replace('{n}', String(g('boilers'))).replace('{p}', nf(g('boilerKw'), 1)).replace('{h}', nf(hrs, 1)))}${ntMax ? ` · ${hrs <= ntMax ? `<span class="kx-ok">✓ ${esc(TL('cmp.fitsNT').replace('{m}', nf(ntMax, 1)))}</span>` : `<span class="kx-warn">⚠ ${esc(TL('cmp.notNT').replace('{m}', nf(ntMax, 1)))}</span>`}` : ''} · ${esc(TL('cmp.losses').replace('{l}', nf(g('boilers') * g('lossB'), 1)))}</small><br><small class="muted">${esc(TL('cmp.summer').replace('{d}', String(g('summerDays'))).replace('{e}', kc(dhwEl * g('summerDays'))))}</small></div>
               <small class="muted">ⓘ ${esc(TL('cmp.src'))}</small>`;
                     S.prices.cmp = {};
-                    ['pelKgYear', 'pelMin', 'pelMax', 'pelPerKg', 'pelKwhKg', 'pelEff', 'elDirect', 'hpEl', 'hpCop', 'gas', 'gasEff', 'wood', 'dhwL', 'elWater', 'summerDays'].forEach(k => S.prices.cmp[k] = g(k));
+                    ['pelKgYear', 'pelMin', 'pelMax', 'pelPerKg', 'pelKwhKg', 'pelEff', 'elDirect', 'hpEl', 'hpCop', 'gas', 'gasEff', 'wood', 'dhwL', 'tHot', 'tCold', 'boilers', 'lossB', 'heatsWk', 'boilerKw', 'elWater', 'summerDays'].forEach(k => S.prices.cmp[k] = g(k));
                 };
                 if (host) {
-                    host.innerHTML = `<div class="kx-pel-grid" data-keep-select>${F('pelKgYear', 'cmp.f.pelKg', '10')}${F('pelMin', 'cmp.f.pelMin', '10')}${F('pelMax', 'cmp.f.pelMax', '10')}${F('pelPerKg', 'cmp.f.pelPrice')}${F('pelKwhKg', 'cmp.f.pelKwh', '0.1')}${F('pelEff', 'cmp.f.pelEff', '1')}${F('hpEl', 'cmp.f.hpEl')}${F('hpCop', 'cmp.f.hpCop', '0.1')}${F('gas', 'cmp.f.gas')}${F('gasEff', 'cmp.f.gasEff', '1')}${F('wood', 'cmp.f.wood')}${F('elDirect', 'cmp.f.el')}${F('dhwL', 'cmp.f.dhwL', '10')}${F('elWater', 'cmp.f.elWater')}${F('summerDays', 'cmp.f.summer', '1')}</div><div class="kx-cmp-out" data-cmp-out></div>`;
+                    host.innerHTML = `<div class="kx-pel-grid" data-keep-select>${F('pelKgYear', 'cmp.f.pelKg', '10')}${F('pelMin', 'cmp.f.pelMin', '10')}${F('pelMax', 'cmp.f.pelMax', '10')}${F('pelPerKg', 'cmp.f.pelPrice')}${F('pelKwhKg', 'cmp.f.pelKwh', '0.1')}${F('pelEff', 'cmp.f.pelEff', '1')}${F('hpEl', 'cmp.f.hpEl')}${F('hpCop', 'cmp.f.hpCop', '0.1')}${F('gas', 'cmp.f.gas')}${F('gasEff', 'cmp.f.gasEff', '1')}${F('wood', 'cmp.f.wood')}${F('elDirect', 'cmp.f.el')}${F('dhwL', 'cmp.f.dhwL', '10')}${F('tHot', 'cmp.f.tHot', '1')}${F('tCold', 'cmp.f.tCold', '1')}${F('boilers', 'cmp.f.boilers', '1')}${F('lossB', 'cmp.f.lossB', '0.1')}${F('heatsWk', 'cmp.f.heatsWk', '1')}${F('boilerKw', 'cmp.f.boilerKw', '0.5')}${F('elWater', 'cmp.f.elWater')}${F('summerDays', 'cmp.f.summer', '1')}</div><div class="kx-cmp-out" data-cmp-out></div>`;
                     host.querySelectorAll('[data-cmp]').forEach(e => { e.oninput = calcCmp; e.onchange = () => { calcCmp(); void savePrices().catch(() => { }); }; });
                     calcCmp();
                 }

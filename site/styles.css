@@ -2255,3 +2255,5 @@ html[data-kx-scheme="light"] body #inspector.open .ins-head.kx-hub-head :is(h1,h
 .kx-fin-energy h4{margin:12px 0 6px}.kx-fin-en-chart{align-items:flex-end;gap:10px;min-height:150px}.kx-fin-en-chart .kx-stk i{width:26px}.kx-fin-en-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:6px 0}.kx-fin-en-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
 
 .ag-pelwarn{margin:8px 0;padding:10px 14px;border-radius:12px;border:1.5px solid #e6a141;background:color-mix(in srgb,#e6a141 12%,transparent);font-weight:700}html[data-kx-scheme="light"] .ag-pelwarn{color:#6b3c00}
+
+.kx-cmp-dhw .kx-ok{color:#5aa9ff;font-weight:700}.kx-cmp-dhw .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] .kx-cmp-dhw .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] .kx-cmp-dhw .kx-warn{color:#8f4f00}
