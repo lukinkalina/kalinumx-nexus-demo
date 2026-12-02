@@ -2264,3 +2264,10 @@ html[data-kx-scheme="light"] body #inspector.open .ins-head.kx-hub-head :is(h1,h
   .kx-fin-en-chart .kx-en-bar:not(:nth-child(3n)) em{visibility:hidden}
   .kx-fin-en-chart .kx-en-bar small{font-size:10px}
 }
+/* colour-sensitive son: overdue notifications amber, not red; contrast in both schemes */
+html body .kx-ntf-st.st-OVERDUE{color:#f0b25a !important}
+html body .kx-ntf-st.st-SOON,html body .kx-ntf-st.st-DUE{color:#9fc8ff !important}
+html[data-kx-scheme="light"] body .kx-ntf-st.st-OVERDUE{color:#8f4f00 !important}
+html[data-kx-scheme="light"] body .kx-ntf-st.st-SOON,html[data-kx-scheme="light"] body .kx-ntf-st.st-DUE{color:#1d5fa8 !important}
+html:not([data-kx-scheme="light"]) body .kit-sens{opacity:1 !important;color:#d6cfbd}
+html:not([data-kx-scheme="light"]) body #inspector.open .veh-hub label{color:#d6cfbd}
