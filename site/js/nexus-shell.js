@@ -1043,9 +1043,9 @@ var KXAPP;
                 let cum = 0;
                 const cums = B.map(b => (cum += b.inc - b.exp));
                 const cmx = Math.max(1, ...cums.map(Math.abs));
-                B.forEach((b, i) => { const x = i * bw + bw * 0.15, w = bw * 0.32; const sc = (v) => Math.sqrt(v / mx) * H; const hi = sc(b.inc), he = sc(b.exp); svg += `<rect x="${x}" y="${H - hi}" width="${w}" height="${hi}" rx="2" fill="${k === 'com' ? '#3aa0ff' : '#3aa0ff'}"/><rect x="${x + w + 1}" y="${H - he}" width="${w}" height="${he}" rx="2" fill="#e6a141"/>`; line += `${i ? 'L' : 'M'}${i * bw + bw / 2},${H / 2 - cums[i] / cmx * (H / 2 - 6)} `; });
+                B.forEach((b, i) => { const x = i * bw + bw * 0.15, w = bw * 0.32; const sc = (v) => Math.sqrt(v / mx) * H; const hi = sc(b.inc), he = sc(b.exp); svg += `<rect x="${x}" y="${H - hi}" width="${w}" height="${hi}" rx="2" fill="var(--kx-t1)"/><rect x="${x + w + 1}" y="${H - he}" width="${w}" height="${he}" rx="2" fill="var(--kx-t3)"/>`; line += `${i ? 'L' : 'M'}${i * bw + bw / 2},${H / 2 - cums[i] / cmx * (H / 2 - 6)} `; });
                 if (k === 'all')
-                    svg += `<path d="${line}" fill="none" stroke="#ffd34d" stroke-width="2"/>`;
+                    svg += `<path d="${line}" fill="none" stroke="var(--accent,#c9a76b)" stroke-width="2.2"/>`;
                 svg += `</svg><div class="ag-leg">${k === 'en' ? '' : `<span class="b">● ${esc(TL('agd.inc'))}</span>`}<span class="${k === 'com' ? 'o' : 'r'}">● ${esc(TL('agd.exp'))}</span>${k === 'all' ? `<span class="y">● ${esc(TL('agd.bal'))}</span>` : ''}</div>`;
                 const el2 = host.querySelector(`[data-ag-svg="${k}"]`);
                 if (el2)

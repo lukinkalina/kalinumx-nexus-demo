@@ -526,7 +526,7 @@ var KXFinanceHub;
                 months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
             }
             const K = ['PEL', 'EL', 'WATER', 'GAS', 'OTHER'];
-            const COL = { PEL: '#e6a141', EL: '#3aa0ff', WATER: '#1aa39a', GAS: '#8f6ed5', OTHER: '#8a8f98' };
+            const COL = { PEL: 'var(--kx-en-pel)', EL: 'var(--kx-en-el)', WATER: 'var(--kx-en-water)', GAS: 'var(--kx-en-gas)', OTHER: 'var(--kx-en-other)' }; /* theme colours, told apart by lightness (colour-sensitive son) */
             const agg = {};
             const tot = {};
             for (const m of mv) {
