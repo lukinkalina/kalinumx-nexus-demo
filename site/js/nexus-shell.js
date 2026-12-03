@@ -3588,7 +3588,7 @@ var KXAPP;
     }
     function agChartSvg(viz, sets, unit) {
         const n = String((KXUI.VISUALIZATIONS.find((v) => v.code === viz) || {}).name || '').toLowerCase();
-        const COL = ['#e9b54f', '#4fb0ff', '#ff8a8d', '#7fe0a5', '#c79bff', '#ffc77a', '#6fe3e0'];
+        const COL = ['var(--kx-t2)', 'var(--kx-t1)', 'var(--kx-t3)', 'var(--kx-en-water)', 'var(--kx-t4)', 'var(--kx-en-other)', 'var(--kx-en-el)']; /* theme tones by lightness (was a rainbow) */
         const pts = sets[0]?.points || [];
         const fmt = (v) => v.toLocaleString('cs-CZ') + (unit ? ` ${unit === 'CZK' ? TL('viz.czk') : unit}` : '');
         if (!sets.length || sets.every(s => !s.points.length || s.points.every(p => !p.y)))
@@ -5501,7 +5501,7 @@ var KXAPP;
     /* N2.6b (user: all 48 previews looked the same) – a small preview drawn per chart family */
     function vizPreview(v) {
         const n = String(v?.name || '').toLowerCase();
-        const A = 'var(--ag-gold-solid,#e9b54f)', B = '#4fb0ff', C2 = '#ff8a8d', G = '#7fe0a5';
+        const A = 'var(--kx-t2,#c9a76b)', B = 'var(--kx-t1,#e8d3a6)', C2 = 'var(--kx-t3,#8a6a3a)', G = 'var(--kx-t4,#5a4220)'; /* gallery previews in theme tones by lightness */
         const s = (body) => `<svg viewBox="0 0 320 120" class="spark">${body}</svg>`;
         const bars = (h, col = A) => h.map((y, i) => `<rect x="${20 + i * 36}" y="${110 - y}" width="24" height="${y}" rx="3" fill="${col}" opacity="${.55 + i * .05}"/>`).join('');
         if (/kpi|delta|sparkline/.test(n))
