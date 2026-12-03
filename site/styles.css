@@ -2309,3 +2309,5 @@ html body .content .ag-delta.up{color:var(--kx-t1) !important}
 html body .content .ag-tag.blue,html body .content .ag-it .ag-tag.blue{background:color-mix(in srgb,var(--accent,#c9a76b) 14%,transparent) !important;color:var(--kx-t1) !important;border-color:color-mix(in srgb,var(--accent,#c9a76b) 45%,transparent) !important}
 html[data-kx-scheme="light"]{--kx-t1:#b8862f;--kx-t2:#9a6a1c;--kx-t3:#6b4610;--kx-t4:#3d2a0e}
 html[data-kx-scheme="light"] body .content .ag-tag.blue{color:#6b4610 !important}
+.sidebar [style*="--sec:"],.sidebar [style*="--sec :"]{--sec:var(--accent,#c9a76b) !important}
+.sidebar .kx-tree-cat-band,.sidebar .kx-tree-cat-band *{--cat:var(--accent,#c9a76b) !important}
