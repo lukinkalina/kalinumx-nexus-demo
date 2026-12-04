@@ -2346,3 +2346,5 @@ html[data-kx-scheme="light"] body .ag-vault-demo{color:#1d170c !important;-webki
 html[data-kx-scheme="light"] body #inspector.open table :is(td,th){color:#1d170c}
 html[data-kx-scheme="light"] body #inspector.open table td>b,html[data-kx-scheme="light"] body #inspector.open table th>b{color:#1d170c !important}
 html[data-kx-scheme="light"] body .inspector.hub-full table tbody td:first-child,html[data-kx-scheme="light"] body .inspector.hub-full table tbody td:first-child *{color:#1d170c !important}
+html[data-kx-scheme="light"] body :is(.ph-card,.ph-card.ph-unavailable,article.widget,.myday-live-panel,.ag-fcard){background:#ffffff !important;background-image:none !important}
+html[data-kx-scheme="light"] body .content :is(.kx-pk-hol,.kx-pk-hol *,[class*="hol"] b,[class*="hol"] em){color:#6e3d00 !important}
