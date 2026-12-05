@@ -2352,3 +2352,10 @@ html[data-kx-scheme="light"] body .content :is(.kx-pk-hol,.kx-pk-hol *,[class*="
 .kx-pel-seasons{margin-top:12px}.kx-pel-seasons table{width:100%;margin-top:6px;font-size:13px}.kx-pel-seasons .kx-ok{color:#5aa9ff}.kx-pel-seasons .kx-warn{color:#e6a141}html[data-kx-scheme="light"] .kx-pel-seasons .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] .kx-pel-seasons .kx-warn{color:#8f4f00}
 
 html body [data-fuel] :is(.kx-en-bar i){background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}
+
+html body [data-petfood] .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}html body [data-petfood] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-petfood] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-petfood] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-petfood] .kx-warn{color:#8f4f00}
+/* light mode: placeholders must not look like filled values */
+html[data-kx-scheme="light"] body :is(input,textarea)::placeholder{color:#9a958b !important;opacity:1 !important;-webkit-text-fill-color:#9a958b !important}
+html:not([data-kx-scheme="light"]) body :is(input,textarea)::placeholder{color:#7d786c;opacity:1}
+
+html body [data-meds] .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}html body [data-meds] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-meds] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-meds] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-meds] .kx-warn{color:#8f4f00}

@@ -867,12 +867,12 @@ var KXAPP;
                     const days = Math.max(1, (Date.parse(outs[outs.length - 1].date) - Date.parse(outs[0].date)) / 86400000);
                     perDay = outs.slice(1).reduce((s, x) => s + (+x.kg), 0) / days;
                 }
-                const left = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay) : null;
+                const left = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay + 0.01) : null;
                 if (left === null || left >= 14) {
                     old?.remove();
                     return;
                 }
-                const html = `⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(left)))} · ${esc(TL('pel.stock'))} ${Math.round(Math.max(0, stock))} kg`;
+                const html = `⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(left)).replace('{d}', kxDaysWord(Number(left))))} · ${esc(TL('pel.stock'))} ${Math.round(Math.max(0, stock))} kg`;
                 if (old) {
                     old.innerHTML = html;
                     return;
@@ -1788,6 +1788,8 @@ var KXAPP;
     /* Czech plural of bags: 1 balík, 2–4 balíky, 0 / 5+ balíků, decimals balíku */
     function kxBagsWord(n) { const a = Math.abs(n); if (Math.round(a * 100) / 100 !== Math.round(a))
         return TL('pel.bag.dec'); const r = Math.round(a); return r === 1 ? TL('pel.bag.1') : r >= 2 && r <= 4 ? TL('pel.bag.2') : TL('pel.u.bags'); }
+    /* Czech plural of days: 1 den, 2–4 dny, 0 / 5+ dní */
+    function kxDaysWord(n) { const a = Math.abs(Math.round(n)); return a === 1 ? TL('agd.day1') : a >= 2 && a <= 4 ? TL('agd.day2') : TL('agd.day5'); }
     function kxItemsWord(n) { const a = Math.abs(n); return a === 1 ? TL('agd.item1') : a >= 2 && a <= 4 ? TL('agd.items') : TL('agd.items5'); }
     /* N2.6b+ (user): PELLETS – price per tonne and per bag (15 kg), calculator kg ↔ bags ↔ tonnes both ways, purchase as a Finance expense */
     function kxPelletSweep() {
@@ -1864,9 +1866,9 @@ var KXAPP;
                 const days = Math.max(1, (Date.parse(outs[outs.length - 1].date) - Date.parse(outs[0].date)) / 86400000);
                 perDay = outs.slice(1).reduce((s, x) => s + (+x.kg), 0) / days;
             }
-            const daysLeft = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay) : null;
+            const daysLeft = perDay > 0 ? Math.floor(Math.max(0, stock) / perDay + 0.01) : null;
             const low = daysLeft !== null && daysLeft < 14;
-            host.innerHTML = `<b>📦 ${esc(TL('pel.stock'))}</b>: <b>${fmtN(Math.max(0, stock), 1)} kg</b> (${fmtN(Math.max(0, stock) / bagKg, 1)} ${esc(kxBagsWord(Math.round(Math.max(0, stock) / bagKg * 10) / 10))})${perDay ? ` · ${esc(TL('pel.perDay'))} ${fmtN(perDay, 1)} kg (${fmtN(perDay / bagKg, 2)} ${esc(kxBagsWord(Math.round(perDay / bagKg * 100) / 100))})` : ''}${daysLeft !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)))}</span>`}` : ` · <small class="muted">${esc(TL('pel.needLog'))}</small>`}
+            host.innerHTML = `<b>📦 ${esc(TL('pel.stock'))}</b>: <b>${fmtN(Math.max(0, stock), 1)} kg</b> (${fmtN(Math.max(0, stock) / bagKg, 1)} ${esc(kxBagsWord(Math.round(Math.max(0, stock) / bagKg * 10) / 10))})${perDay ? ` · ${esc(TL('pel.perDay'))} ${fmtN(perDay, 1)} kg (${fmtN(perDay / bagKg, 2)} ${esc(kxBagsWord(Math.round(perDay / bagKg * 100) / 100))})` : ''}${daysLeft !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pel.order'))} – ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)).replace('{d}', kxDaysWord(Number(daysLeft))))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pel.daysLeft').replace('{n}', String(daysLeft)).replace('{d}', kxDaysWord(Number(daysLeft))))}</span>`}` : ` · <small class="muted">${esc(TL('pel.needLog'))}</small>`}
           <div class="kx-pel-act"><button type="button" class="btn" data-pel-burn title="${esc(TL('pel.burnHelp'))}">🔥 ${esc(TL('pel.burn1'))}</button><input type="number" min="1" step="1" value="1" data-pel-burnn aria-label="${esc(TL('pel.burnN'))}" style="width:70px"><button type="button" class="btn ghost compact" data-pel-burnx title="${esc(TL('pel.burnHelp'))}">🔥 ${esc(TL('pel.burnN'))}</button><button type="button" class="btn ghost compact" data-pel-in title="${esc(TL('pel.inHelp'))}">＋ ${esc(TL('pel.inStock'))}</button></div>`;
             {
                 const buys = log.filter(x => x.kind === 'IN' && x.priceT > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -2398,6 +2400,243 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: deepen other hubs): PETS – feed stock that goes down by the daily ration (no logging of each feeding), purchases (→ Finance, category pets), real-stock correction, days left with an amber warning, pet costs this year */
+    function kxPetSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.PETS')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-petfood]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.petfood = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' K\u010d';
+        const nf = (x, d = 1) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
+        const PC = () => ({ ...lyCtx(), appCode: 'APP.KX.PETS' });
+        let fam = '';
+        const load = async () => { if (!fam) {
+            const sps = await runtime.memberships.listSpaces();
+            fam = (sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID))?.id || '';
+        } const e = await runtime.entities.get('PETS.FOOD.' + fam).catch(() => null); return { ent: e, feeds: (e?.data?.feeds || []) }; };
+        const save = async (feeds) => { const { ent } = await load(); await runtime.entities.save(ent ? { ...ent, expectedRevision: ent.revision, data: { ...ent.data, feeds } } : { id: 'PETS.FOOD.' + fam, type: 'PETS.FOOD', ownerApp: 'APP.KX.PETS', schema: 'KX.PETS.FOOD/1', spaceIds: [fam], data: { feeds } }, PC()); };
+        /* stock now: events (IN = +kg, SET = real stock) and a continuous daily ration in between */
+        const stockOf = (f) => { const ev = [...(f.log || [])].sort((x, y) => String(x.date).localeCompare(String(y.date))); let s = 0, t0 = null; const perDay = (+f.dailyG || 0) / 1000; for (const x of ev) {
+            const t = Date.parse(x.date);
+            if (t0 !== null)
+                s = Math.max(0, s - perDay * ((t - t0) / 86400000));
+            s = x.kind === 'SET' ? (+x.kg || 0) : s + (+x.kg || 0);
+            t0 = t;
+        } if (t0 !== null)
+            s = Math.max(0, s - perDay * ((Date.now() - t0) / 86400000)); return { kg: s, days: perDay > 0 ? Math.floor(s / perDay + 0.01) : null }; };
+        const draw = async () => {
+            const { feeds } = await load();
+            let costs = [];
+            try {
+                const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.LIST', { spaceId: fam }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                costs = mv.filter((m) => m.data?.category === 'PETS' && m.data?.kind === 'EXPENSE');
+            }
+            catch { }
+            const y = String(new Date().getFullYear());
+            const yr = costs.filter((m) => String(m.data.date).startsWith(y)).reduce((s, m) => s + (+m.data.amount || 0), 0);
+            const mon = {};
+            costs.forEach((m) => { const k = String(m.data.date).slice(0, 7); mon[k] = (mon[k] || 0) + (+m.data.amount || 0); });
+            const mk = Object.keys(mon).sort().slice(-12);
+            const mx = Math.max(1, ...mk.map(k => mon[k]));
+            box.innerHTML = `<summary>🦴 ${esc(TL('pet.title'))}</summary>
+          ${feeds.length ? `<div class="kx-en-meter">${feeds.map((f, i) => { const s = stockOf(f); const low = s.days !== null && s.days < 7; return `<div class="kx-en-row"><span><b>${esc(f.name)}</b> · ${esc(nf(+f.dailyG || 0, 0))} g/${esc(TL('pet.day'))}</span><span>${esc(TL('pet.left'))} <b>${esc(nf(s.kg, 1))} kg</b>${s.days !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pet.buy'))} – ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>`}` : ''}</span><button type="button" class="btn ghost compact" data-pf-set="${i}" title="${esc(TL('pet.setHelp'))}">⚖ ${esc(TL('pet.set'))}</button><button type="button" class="btn ghost compact" data-pf-del="${i}" title="${esc(TL('pet.delHelp'))}">🗑</button></div>`; }).join('')}</div>` : `<p class="muted">${esc(TL('pet.none'))}</p>`}
+          <div class="kx-pel-grid" data-keep-select>
+            <label class="kx-lf"><span>${esc(TL('pet.feed'))}</span><input type="text" list="kx-pf-names" data-pf="name" placeholder="${esc(TL('pet.feedPh'))}"><datalist id="kx-pf-names">${feeds.map((f) => `<option value="${esc(f.name)}">`).join('')}</datalist></label>
+            <label class="kx-lf"><span>${esc(TL('pet.daily'))}</span><input type="number" min="0" step="10" data-pf="dailyG" placeholder="300"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.kg'))}</span><input type="number" min="0" step="0.5" data-pf="kg" placeholder="15"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.price'))}</span><input type="number" min="0" step="1" data-pf="price" placeholder="1290"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.date'))}</span><input type="date" data-pf="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-pf="fin" checked> ${esc(TL('pet.toFin'))}</label><button type="button" class="btn" data-pf-add title="${esc(TL('pet.addHelp'))}">＋ ${esc(TL('pet.add'))}</button><small class="muted">${esc(TL('pet.note'))}</small></div>
+          <div class="kx-cmp-out"><div>💰 ${esc(TL('pet.costYear').replace('{y}', y))}: <b>${kc(yr)}</b></div></div>
+          ${mk.length ? `<div class="kx-en-chart">${mk.map(k => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[k] / mx * 60))}px"></i><small>${esc(Math.round(mon[k]).toLocaleString('cs-CZ'))}</small><em>${esc(k.slice(5))}/${esc(k.slice(2, 4))}</em></div>`).join('')}</div>` : ''}`;
+            const g = (k) => box.querySelector(`[data-pf="${k}"]`);
+            const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+            box.querySelector('[data-pf-add]').onclick = async () => {
+                const name = String(g('name').value || '').trim().slice(0, 60);
+                if (!name || !(num('kg') > 0)) {
+                    toast(TL('pet.need'));
+                    return;
+                }
+                const date = String(g('date').value || new Date().toISOString().slice(0, 10));
+                const { feeds: F } = await load();
+                let f = F.find((x) => x.name.toLowerCase() === name.toLowerCase());
+                if (!f) {
+                    f = { name, dailyG: num('dailyG') || 0, log: [] };
+                    F.push(f);
+                }
+                else if (num('dailyG') > 0)
+                    f.dailyG = num('dailyG');
+                f.log = [...(f.log || []), { date: new Date(date + 'T12:00:00').toISOString(), kg: num('kg'), kind: 'IN', price: num('price') }].slice(-300);
+                try {
+                    await save(F);
+                    if (g('fin').checked && num('price') > 0)
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam, data: { kind: 'EXPENSE', date, amount: num('price'), currency: 'CZK', category: 'PETS', counterparty: name, note: `${TL('pet.noteFin')} ${nf(num('kg'), 1)} kg` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                    toast(TL('pet.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            };
+            box.querySelectorAll('[data-pf-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('pet.setQ')); if (v === null)
+                return; const kg = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(kg) || kg < 0)
+                return; const { feeds: F } = await load(); const f = F[Number(b.dataset.pfSet)]; if (!f)
+                return; f.log = [...(f.log || []), { date: new Date().toISOString(), kg, kind: 'SET' }].slice(-300); try {
+                await save(F);
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+            box.querySelectorAll('[data-pf-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('pet.delQ')))
+                return; const { feeds: F } = await load(); F.splice(Number(b.dataset.pfDel), 1); try {
+                await save(F);
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): HEALTH – medicines: dose × times a day, stock goes down by itself, refills (packs × pieces, → Finance health), real-count correction, days left, reminder task 7 days before running out, health costs */
+    function kxMedSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.HEALTH')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-meds]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.meds = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' K\u010d';
+        const nf = (x, d = 0) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
+        const HC = () => ({ ...lyCtx(), appCode: 'APP.KX.HEALTH' });
+        let fam = '';
+        const load = async () => { if (!fam) {
+            const sps = await runtime.memberships.listSpaces();
+            fam = (sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID))?.id || '';
+        } const e = await runtime.entities.get('HEALTH.MEDS.' + fam).catch(() => null); return { ent: e, meds: (e?.data?.meds || []) }; };
+        const save = async (meds) => { const { ent } = await load(); await runtime.entities.save(ent ? { ...ent, expectedRevision: ent.revision, data: { ...ent.data, meds } } : { id: 'HEALTH.MEDS.' + fam, type: 'HEALTH.MEDS', ownerApp: 'APP.KX.HEALTH', schema: 'KX.HEALTH.MEDS/1', spaceIds: [fam], data: { meds } }, HC()); };
+        const perDayOf = (m) => (+m.dose || 0) * (+m.times || 0);
+        const stockOf = (m) => { const ev = [...(m.log || [])].sort((x, y) => String(x.date).localeCompare(String(y.date))); let s = 0, t0 = null; const pd = perDayOf(m); for (const x of ev) {
+            const t = Date.parse(x.date);
+            if (t0 !== null)
+                s = Math.max(0, s - pd * ((t - t0) / 86400000));
+            s = x.kind === 'SET' ? (+x.n || 0) : s + (+x.n || 0);
+            t0 = t;
+        } if (t0 !== null)
+            s = Math.max(0, s - pd * ((Date.now() - t0) / 86400000)); return { n: s, days: pd > 0 ? Math.floor(s / pd + 0.01) : null }; };
+        /* reminder task: due 7 days before running out; the previous one of the same medicine is completed */
+        const remind = async (m) => { try {
+            const TC = { ...lyCtx(), permissions: ['CORE.TASK.EDIT'] };
+            if (m.taskId)
+                await runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id: m.taskId }, TC).catch(() => { });
+            const s = stockOf(m);
+            if (s.days === null)
+                return;
+            const due = new Date();
+            due.setDate(due.getDate() + Math.max(0, s.days - 7));
+            due.setHours(9, 0, 0, 0);
+            const task = await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { title: `💊 ${TL('med.taskT')}: ${m.name}${m.who ? ' (' + m.who + ')' : ''}`, ownerApp: 'APP.NEXUS', spaceIds: [fam], dueAt: due.toISOString() }, TC);
+            m.taskId = task?.id;
+        }
+        catch { } };
+        const draw = async () => {
+            const { meds } = await load();
+            let costs = [];
+            try {
+                const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.LIST', { spaceId: fam }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                costs = mv.filter((x) => x.data?.category === 'HEALTH' && x.data?.kind === 'EXPENSE');
+            }
+            catch { }
+            const y = String(new Date().getFullYear());
+            const yr = costs.filter((x) => String(x.data.date).startsWith(y)).reduce((s, x) => s + (+x.data.amount || 0), 0);
+            const mon = {};
+            costs.forEach((x) => { const k = String(x.data.date).slice(0, 7); mon[k] = (mon[k] || 0) + (+x.data.amount || 0); });
+            const mk = Object.keys(mon).sort().slice(-12);
+            const mx = Math.max(1, ...mk.map(k => mon[k]));
+            box.innerHTML = `<summary>💊 ${esc(TL('med.title'))}</summary>
+          ${meds.length ? `<div class="kx-en-meter">${meds.map((m, i) => { const s = stockOf(m); const low = s.days !== null && s.days < 7; return `<div class="kx-en-row"><span><b>${esc(m.name)}</b>${m.who ? ' · ' + esc(m.who) : ''} · ${esc(nf(+m.dose || 0, 1))} × ${esc(nf(+m.times || 0))} ${esc(TL('med.perDay'))}</span><span>${esc(TL('med.left'))} <b>${esc(nf(s.n))} ${esc(TL('med.pcs'))}</b>${s.days !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('med.order'))} – ${esc(TL('med.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>` : `<span class="kx-ok">✓ ${esc(TL('med.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>`}` : ''}</span><button type="button" class="btn ghost compact" data-md-set="${i}" title="${esc(TL('med.setHelp'))}">⚖ ${esc(TL('med.set'))}</button><button type="button" class="btn ghost compact" data-md-del="${i}" title="${esc(TL('med.delHelp'))}">🗑</button></div>`; }).join('')}</div>` : `<p class="muted">${esc(TL('med.none'))}</p>`}
+          <div class="kx-pel-grid">
+            <label class="kx-lf"><span>${esc(TL('med.name'))}</span><input type="text" list="kx-md-names" data-md="name" placeholder="${esc(TL('med.namePh'))}"><datalist id="kx-md-names">${meds.map((m) => `<option value="${esc(m.name)}">`).join('')}</datalist></label>
+            <label class="kx-lf"><span>${esc(TL('med.who'))}</span><input type="text" data-md="who" placeholder="${esc(TL('med.whoPh'))}"></label>
+            <label class="kx-lf"><span>${esc(TL('med.dose'))}</span><input type="number" min="0" step="0.5" data-md="dose" placeholder="1"></label>
+            <label class="kx-lf"><span>${esc(TL('med.times'))}</span><input type="number" min="0" step="1" data-md="times" placeholder="2"></label>
+            <label class="kx-lf"><span>${esc(TL('med.packs'))}</span><input type="number" min="0" step="1" data-md="packs" placeholder="1"></label>
+            <label class="kx-lf"><span>${esc(TL('med.perPack'))}</span><input type="number" min="0" step="1" data-md="perPack" placeholder="30"></label>
+            <label class="kx-lf"><span>${esc(TL('med.price'))}</span><input type="number" min="0" step="1" data-md="price" placeholder="0"></label>
+            <label class="kx-lf"><span>${esc(TL('med.date'))}</span><input type="date" data-md="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-md="fin" checked> ${esc(TL('med.toFin'))}</label><label class="kx-chk"><input type="checkbox" data-md="rem" checked> ${esc(TL('med.rem'))}</label><button type="button" class="btn" data-md-add title="${esc(TL('med.addHelp'))}">＋ ${esc(TL('med.add'))}</button><small class="muted">${esc(TL('med.note'))}</small></div>
+          <div class="kx-cmp-out"><div>💰 ${esc(TL('med.costYear').replace('{y}', y))}: <b>${kc(yr)}</b></div></div>
+          ${mk.length ? `<div class="kx-en-chart">${mk.map(k => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[k] / mx * 60))}px"></i><small>${esc(Math.round(mon[k]).toLocaleString('cs-CZ'))}</small><em>${esc(k.slice(5))}/${esc(k.slice(2, 4))}</em></div>`).join('')}</div>` : ''}`;
+            const g = (k) => box.querySelector(`[data-md="${k}"]`);
+            const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+            box.querySelector('[data-md-add]').onclick = async () => {
+                const name = String(g('name').value || '').trim().slice(0, 60);
+                const pcs = num('packs') * num('perPack');
+                if (!name) {
+                    toast(TL('med.need'));
+                    return;
+                }
+                const date = String(g('date').value || new Date().toISOString().slice(0, 10));
+                const { meds: M } = await load();
+                let m = M.find((x) => x.name.toLowerCase() === name.toLowerCase() && String(x.who || '') === String(g('who').value || '').trim());
+                if (!m) {
+                    m = { name, who: String(g('who').value || '').trim().slice(0, 40), dose: num('dose') || 1, times: num('times') || 1, log: [] };
+                    M.push(m);
+                }
+                else {
+                    if (num('dose') > 0)
+                        m.dose = num('dose');
+                    if (num('times') > 0)
+                        m.times = num('times');
+                }
+                if (pcs > 0)
+                    m.log = [...(m.log || []), { date: new Date(date + 'T12:00:00').toISOString(), n: pcs, kind: 'IN' }].slice(-300);
+                if (g('rem').checked)
+                    await remind(m);
+                try {
+                    await save(M);
+                    if (g('fin').checked && num('price') > 0)
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam, data: { kind: 'EXPENSE', date, amount: num('price'), currency: 'CZK', category: 'HEALTH', counterparty: name, note: `${TL('med.noteFin')} ${nf(num('packs'))}× ${nf(num('perPack'))} ${TL('med.pcs')}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                    toast(TL('med.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            };
+            box.querySelectorAll('[data-md-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('med.setQ')); if (v === null)
+                return; const n = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(n) || n < 0)
+                return; const { meds: M } = await load(); const m = M[Number(b.dataset.mdSet)]; if (!m)
+                return; m.log = [...(m.log || []), { date: new Date().toISOString(), n, kind: 'SET' }].slice(-300); await remind(m); try {
+                await save(M);
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+            box.querySelectorAll('[data-md-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('med.delQ')))
+                return; const { meds: M } = await load(); const m = M[Number(b.dataset.mdDel)]; if (m?.taskId)
+                await runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id: m.taskId }, { ...lyCtx(), permissions: ['CORE.TASK.EDIT'] }).catch(() => { }); M.splice(Number(b.dataset.mdDel), 1); try {
+                await save(M);
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -2571,6 +2810,12 @@ var KXAPP;
     }
     catch { } try {
         kxFuelSweep();
+    }
+    catch { } try {
+        kxPetSweep();
+    }
+    catch { } try {
+        kxMedSweep();
     }
     catch { } try {
         kxHubxHelpSweep();
