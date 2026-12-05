@@ -508,6 +508,9 @@ var KXAPP;
                     } if (e.target?.closest?.('[data-preview-end]')) {
                         e.preventDefault();
                         void kxPreviewEnd();
+                    } if (e.target?.closest?.('[data-ag-burn]')) {
+                        e.preventDefault();
+                        void kxPelBurnQuick();
                     } if (e.target?.closest?.('[data-profile-demo]')) {
                         e.preventDefault();
                         if (confirm(TL('demo.confirm')))
@@ -732,7 +735,7 @@ var KXAPP;
       </div>
       <div class="ag-card ag-cal"><div class="ag-cal-h"><b>📅 ${esc(TL('agd.cal'))}</b><small>${esc(TL('agd.calEn'))}</small></div><div class="ag-cal-days" data-ag-cal></div></div>
       <div class="ag-row2"><div class="ag-card ag-plan"><div class="ag-card-h"><b>📋 ${esc(TL('agd.plan'))}</b><small>${esc(TL('agd.planEn'))}</small></div><details class="kit-help"><summary>ⓘ ${esc(TL('kit.help.title'))}</summary><ul>${['done', 'menu', 'badge', 'changes', 'scope'].map(k => `<li>${esc(TL('agh.' + k))}</li>`).join('')}</ul></details><div class="ag-filters">${[['all', 'agd.f.all'], ['pay', 'agd.f.pay'], ['task', 'agd.f.task'], ['event', 'agd.f.event']].map(([k, l]) => `<button type="button" class="${agUi.filter === k ? 'on' : ''}" data-ag-filter="${k}">${esc(TL(l))} <span data-ag-fcnt="${k}"></span></button>`).join('')}</div><div data-ag-plan><small>…</small></div></div>
-      <div class="ag-card ag-quick"><div class="ag-card-h"><b>⚡ ${esc(TL('agd.quick'))}</b><small>Quick actions</small></div><div class="ag-qgrid">${[['💳', 'agd.q.pay', 'APP.KX.FINANCE', 'green'], ['☑', 'agd.q.task', 'APP.KX.TASKS', 'blue'], ['📅', 'agd.q.event', 'APP.KX.CALENDAR', 'violet'], ['⇄', 'agd.q.transfer', 'APP.KX.FINANCE', 'orange'], ['⌗', 'agd.q.scan', 'APP.KX.DOCUMENTS', 'teal'], ['👤', 'agd.q.contact', 'APP.KX.CONTACTS', 'indigo']].map(([ic, l, hub, c]) => `<button type="button" class="ag-q ag-q-${c}" data-ag-open="${hub}"><span>${ic}</span><b>${esc(TL(l))}</b></button>`).join('')}</div></div></div></section>`;
+      <div class="ag-card ag-quick"><div class="ag-card-h"><b>⚡ ${esc(TL('agd.quick'))}</b><small>Quick actions</small></div><div class="ag-qgrid">${[['💳', 'agd.q.pay', 'APP.KX.FINANCE', 'green'], ['☑', 'agd.q.task', 'APP.KX.TASKS', 'blue'], ['📅', 'agd.q.event', 'APP.KX.CALENDAR', 'violet'], ['⇄', 'agd.q.transfer', 'APP.KX.FINANCE', 'orange'], ['⌗', 'agd.q.scan', 'APP.KX.DOCUMENTS', 'teal'], ['👤', 'agd.q.contact', 'APP.KX.CONTACTS', 'indigo'], ['📟', 'agd.q.read', 'APP.KX.ENERGY', 'blue']].map(([ic, l, hub, c]) => `<button type="button" class="ag-q ag-q-${c}" data-ag-open="${hub}"><span>${ic}</span><b>${esc(TL(l))}</b></button>`).join('')}<button type="button" class="ag-q ag-q-orange" data-ag-burn title="${esc(TL('agd.q.burnHelp'))}"><span>🔥</span><b>${esc(TL('agd.q.burn'))}</b></button></div></div></div></section>`;
     }
     /* N2.6b+ (user: clicking in the plan reloaded the windows) – plan actions refresh only the overview data, not the whole app */
     /* My day switches (area, horizon, tabs): mark the active button and refresh only the overview data – open windows stay as they are */
@@ -13977,6 +13980,36 @@ var KXAPP;
     // N2.1g: switch the Shell to the verified subject. Per-user UI state is reset; data access follows the new actor's ACL.
     /* N2.6b+ (user): a parent can see NEXUS exactly as a family member (child) sees it – READ ONLY: only actions with risk READ run, everything else is refused */
     let kxPreview = null;
+    /* N2.6b+ (user: 2 bags a day): one tap on My day writes a burned bag into the shared pellet stock */
+    async function kxPelBurnQuick() {
+        try {
+            if (kxPreview) {
+                toast(TL('err.PREVIEW_READ_ONLY'));
+                return;
+            }
+            const sps = await runtime.memberships.listSpaces();
+            const fam = sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
+            if (!fam)
+                return;
+            let bagKg = 15;
+            try {
+                const S0 = JSON.parse(localStorage.getItem('kx.pellets.' + CURRENT_USER_ID) || '{}');
+                if (+S0.bagKg > 0)
+                    bagKg = +S0.bagKg;
+            }
+            catch { }
+            const id = 'ENERGY.PELLETS.' + fam.id;
+            const cur = await runtime.entities.get(id).catch(() => null);
+            const log = [...((cur?.data?.log) || []), { date: new Date().toISOString(), kg: bagKg, kind: 'OUT' }].slice(-500);
+            await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, log } } : { id, type: 'ENERGY.PELLETS', ownerApp: 'APP.KX.ENERGY', schema: 'KX.ENERGY.PELLETS/1', spaceIds: [fam.id], data: { log } }, { ...lyCtx(), appCode: 'APP.KX.ENERGY' });
+            const stock = log.reduce((s, x) => s + (x.kind === 'IN' ? +x.kg : -x.kg), 0);
+            toast(TL('agd.q.burned').replace('{k}', String(Math.max(0, Math.round(stock)))).replace('{b}', String(Math.max(0, Math.floor(stock / bagKg)))));
+            void hydrateAgDash();
+        }
+        catch (er) {
+            toast(String(er?.message || er));
+        }
+    }
     async function kxPreviewStart() {
         try {
             const fam = (await runtime.memberships.listSpaces()).find((s) => s.kind === 'FAMILY');
