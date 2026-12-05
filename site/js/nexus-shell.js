@@ -511,6 +511,17 @@ var KXAPP;
                     } if (e.target?.closest?.('[data-ag-burn]')) {
                         e.preventDefault();
                         void kxPelBurnQuick();
+                    } {
+                        const sb = e.target?.closest?.('[data-ai-snap]');
+                        if (sb) {
+                            e.preventDefault();
+                            kxSnapMenu(sb);
+                        }
+                        const so = e.target?.closest?.('[data-snap-do]');
+                        if (so) {
+                            e.preventDefault();
+                            void kxSnapDo(String(so.dataset.snapDo));
+                        }
                     } if (e.target?.closest?.('[data-profile-demo]')) {
                         e.preventDefault();
                         if (confirm(TL('demo.confirm')))
@@ -1608,7 +1619,7 @@ var KXAPP;
             return;
         if (Array.from(dash.children).filter(k => kxHomeId(k)).length < 3)
             return;
-        dash.insertAdjacentHTML('beforebegin', `<div class="kxh-bar" data-kxh-bar data-keep-open><button type="button" class="btn compact" data-kxh-toggle title="${esc(TL('kxh.help'))}">⚙ ${esc(TL('kxh.moderate'))}</button><span data-kxh-more hidden><button type="button" class="btn ghost compact" data-kxh-reset title="${esc(TL('kxh.reset'))}">↺ ${esc(TL('kxh.reset'))}</button><small class="muted">${esc(TL('kxh.where'))} ${esc(window.innerWidth <= 760 ? TL('kxh.phone') : TL('kxh.pc'))}</small></span></div>`);
+        dash.insertAdjacentHTML('beforebegin', `<div class="kxh-bar" data-kxh-bar data-keep-open><button type="button" class="btn compact" data-ai-snap title="${esc(TL('snap.help'))}">🤖 ${esc(TL('snap.btn'))}</button><button type="button" class="btn compact" data-kxh-toggle title="${esc(TL('kxh.help'))}">⚙ ${esc(TL('kxh.moderate'))}</button><span data-kxh-more hidden><button type="button" class="btn ghost compact" data-kxh-reset title="${esc(TL('kxh.reset'))}">↺ ${esc(TL('kxh.reset'))}</button><small class="muted">${esc(TL('kxh.where'))} ${esc(window.innerWidth <= 760 ? TL('kxh.phone') : TL('kxh.pc'))}</small></span></div>`);
         const bar = document.querySelector('[data-kxh-bar]');
         const sync = () => { bar.querySelector('[data-kxh-toggle]').classList.toggle('active', kxHomeEdit); bar.querySelector('[data-kxh-toggle]').innerHTML = kxHomeEdit ? '✓ ' + esc(TL('kxh.done')) : '⚙ ' + esc(TL('kxh.moderate')); bar.querySelector('[data-kxh-more]').hidden = !kxHomeEdit; };
         bar.querySelector('[data-kxh-toggle]').onclick = () => { kxHomeEdit = !kxHomeEdit; sync(); dash.dataset.kxHome = ''; kxHomeSweep(); };
@@ -2755,25 +2766,25 @@ var KXAPP;
                 years.unshift(year);
             const cur = sum(log, year), prev = sum(log, String(+year - 1));
             box.innerHTML = `<summary>🌱 ${esc(TL('gd.title'))}</summary>
-          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gd.year'))}</span><select data-gd-year>${years.map(y => `<option ${y === year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
+          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gd.year'))}</span><select data-gdn-year>${years.map(y => `<option ${y === year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
             <div>🧺 ${esc(TL('gd.value'))}: <b>${kc(cur.val)}</b> · 💸 ${esc(TL('gd.cost'))}: <b>${kc(cur.cost)}</b> · ${cur.net >= 0 ? `<span class="kx-ok">✓ ${esc(TL('gd.net'))} ${kc(cur.net)}</span>` : `<span class="kx-warn">⚠ ${esc(TL('gd.loss'))} ${kc(-cur.net)}</span>`}${prev.n ? ` · ${esc(TL('gd.vsPrev'))} ${kc(prev.net)}` : ''}</div></div>
           ${Object.keys(cur.crops).length ? `<table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('gd.crop'))}</th><th>${esc(TL('gd.kg'))}</th><th>${esc(TL('gd.valueCol'))}</th><th>${esc(TL('gd.prevKg'))}</th></tr></thead><tbody>${Object.entries(cur.crops).sort((a, b) => b[1].val - a[1].val).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${nf(c.kg)} kg</td><td>${kc(c.val)}</td><td>${prev.crops[k] ? nf(prev.crops[k].kg) + ' kg' : '–'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(TL('gd.none'))}</p>`}
           <div class="kx-pel-grid" data-keep-select>
-            <label class="kx-lf"><span>${esc(TL('gd.kind'))}</span><select data-gd="kind"><option value="HARVEST">🧺 ${esc(TL('gd.harvest'))}</option><option value="COST">💸 ${esc(TL('gd.costOne'))}</option></select></label>
-            <label class="kx-lf"><span>${esc(TL('gd.what'))}</span><input type="text" list="kx-gd-crops" data-gd="crop" placeholder="${esc(TL('gd.whatPh'))}"><datalist id="kx-gd-crops">${[...new Set(log.filter((x) => x.kind !== 'COST').map((x) => x.crop))].map(c => `<option value="${esc(String(c))}">`).join('')}</datalist></label>
-            <label class="kx-lf" data-gd-h><span>${esc(TL('gd.kg'))}</span><input type="number" min="0" step="0.1" data-gd="kg" placeholder="5"></label>
-            <label class="kx-lf" data-gd-h><span>${esc(TL('gd.price'))}</span><input type="number" min="0" step="0.5" data-gd="price" placeholder="45"></label>
-            <label class="kx-lf" data-gd-c hidden><span>${esc(TL('gd.amount'))}</span><input type="number" min="0" step="1" data-gd="amount" placeholder="250"></label>
-            <label class="kx-lf"><span>${esc(TL('gd.date'))}</span><input type="date" data-gd="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
-          <div class="kx-pel-act"><label class="kx-chk" data-gd-c hidden><input type="checkbox" data-gd="fin" checked> ${esc(TL('gd.toFin'))}</label><button type="button" class="btn" data-gd-add title="${esc(TL('gd.addHelp'))}">＋ ${esc(TL('gd.add'))}</button><small class="muted">${esc(TL('gd.hint'))}</small></div>
-          ${log.length ? `<div class="kx-en-meter">${log.slice(-5).reverse().map((x) => `<div class="kx-en-row"><span>${x.kind === 'COST' ? '💸 ' + esc(x.crop) + ' · <b>' + kc(+x.amount || 0) + '</b>' : '🧺 ' + esc(x.crop) + ' · <b>' + nf(+x.kg || 0) + ' kg</b> · ' + kc((+x.kg || 0) * (+x.price || 0))}</span><span class="muted">${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-gd-del="${esc(x.id)}" title="${esc(TL('gd.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}`;
-            const g = (k) => box.querySelector(`[data-gd="${k}"]`);
+            <label class="kx-lf"><span>${esc(TL('gd.kind'))}</span><select data-gdn="kind"><option value="HARVEST">🧺 ${esc(TL('gd.harvest'))}</option><option value="COST">💸 ${esc(TL('gd.costOne'))}</option></select></label>
+            <label class="kx-lf"><span>${esc(TL('gd.what'))}</span><input type="text" list="kx-gd-crops" data-gdn="crop" placeholder="${esc(TL('gd.whatPh'))}"><datalist id="kx-gd-crops">${[...new Set(log.filter((x) => x.kind !== 'COST').map((x) => x.crop))].map(c => `<option value="${esc(String(c))}">`).join('')}</datalist></label>
+            <label class="kx-lf" data-gdn-h><span>${esc(TL('gd.kg'))}</span><input type="number" min="0" step="0.1" data-gdn="kg" placeholder="5"></label>
+            <label class="kx-lf" data-gdn-h><span>${esc(TL('gd.price'))}</span><input type="number" min="0" step="0.5" data-gdn="price" placeholder="45"></label>
+            <label class="kx-lf" data-gdn-c hidden><span>${esc(TL('gd.amount'))}</span><input type="number" min="0" step="1" data-gdn="amount" placeholder="250"></label>
+            <label class="kx-lf"><span>${esc(TL('gd.date'))}</span><input type="date" data-gdn="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk" data-gdn-c hidden><input type="checkbox" data-gdn="fin" checked> ${esc(TL('gd.toFin'))}</label><button type="button" class="btn" data-gdn-add title="${esc(TL('gd.addHelp'))}">＋ ${esc(TL('gd.add'))}</button><small class="muted">${esc(TL('gd.hint'))}</small></div>
+          ${log.length ? `<div class="kx-en-meter">${log.slice(-5).reverse().map((x) => `<div class="kx-en-row"><span>${x.kind === 'COST' ? '💸 ' + esc(x.crop) + ' · <b>' + kc(+x.amount || 0) + '</b>' : '🧺 ' + esc(x.crop) + ' · <b>' + nf(+x.kg || 0) + ' kg</b> · ' + kc((+x.kg || 0) * (+x.price || 0))}</span><span class="muted">${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-gdn-del="${esc(x.id)}" title="${esc(TL('gd.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}`;
+            const g = (k) => box.querySelector(`[data-gdn="${k}"]`);
             const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
-            const sync = () => { const c = g('kind').value === 'COST'; box.querySelectorAll('[data-gd-h]').forEach(e => e.hidden = c); box.querySelectorAll('[data-gd-c]').forEach(e => e.hidden = !c); };
+            const sync = () => { const c = g('kind').value === 'COST'; box.querySelectorAll('[data-gdn-h]').forEach(e => e.hidden = c); box.querySelectorAll('[data-gdn-c]').forEach(e => e.hidden = !c); };
             g('kind').addEventListener('change', sync);
             sync();
-            box.querySelector('[data-gd-year]').onchange = e => { year = String(e.target.value); void draw(); };
-            box.querySelector('[data-gd-add]').onclick = async () => {
+            box.querySelector('[data-gdn-year]').onchange = e => { year = String(e.target.value); void draw(); };
+            box.querySelector('[data-gdn-add]').onclick = async () => {
                 const kind = g('kind').value;
                 const crop = String(g('crop').value || '').trim().slice(0, 50);
                 const date = String(g('date').value || new Date().toISOString().slice(0, 10));
@@ -2795,9 +2806,9 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-gd-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
+            box.querySelectorAll('[data-gdn-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
                 return; const { log: L } = await load(); try {
-                await save(L.filter((x) => x.id !== b.dataset.gdDel));
+                await save(L.filter((x) => x.id !== b.dataset.gdnDel));
             }
             catch (er) {
                 toast(String(er?.message || er));
@@ -14581,6 +14592,204 @@ var KXAPP;
     /* N2.6b+ (user): a parent can see NEXUS exactly as a family member (child) sees it – READ ONLY: only actions with risk READ run, everything else is refused */
     let kxPreview = null;
     /* N2.6b+ (user: 2 bags a day): one tap on My day writes a burned bag into the shared pellet stock */
+    /* N2.6b+ (user): AI snapshot – today / tomorrow / rest of the week / next 7 days / overdue, split Rodina · Firma · Moje, alerts from hubs, money to pay; sensitive items only counted; copy / download / open in Kaira */
+    function kxSnapMenu(btn) {
+        document.querySelector('[data-snap-menu]')?.remove();
+        const r = btn.getBoundingClientRect();
+        const m = document.createElement('div');
+        m.className = 'kx-snap-menu';
+        m.dataset.snapMenu = '1';
+        m.style.top = `${Math.round(r.bottom + window.scrollY + 6)}px`;
+        m.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 260)))}px`;
+        m.innerHTML = `<b>🤖 ${esc(TL('snap.btn'))}</b><small class="muted">${esc(TL('snap.what'))}</small><button type="button" class="btn compact" data-snap-do="copy" title="${esc(TL('snap.copyHelp'))}">📋 ${esc(TL('snap.copy'))}</button><button type="button" class="btn ghost compact" data-snap-do="dl" title="${esc(TL('snap.dlHelp'))}">⬇ ${esc(TL('snap.dl'))}</button><button type="button" class="btn ghost compact" data-snap-do="kaira" title="${esc(TL('snap.kairaHelp'))}">💬 ${esc(TL('snap.kaira'))}</button>`;
+        document.body.appendChild(m);
+        setTimeout(() => { const off = (ev) => { if (!ev.target?.closest?.('[data-snap-menu],[data-ai-snap]')) {
+            m.remove();
+            document.removeEventListener('click', off, true);
+        } }; document.addEventListener('click', off, true); }, 0);
+    }
+    async function kxSnapDo(what) {
+        document.querySelector('[data-snap-menu]')?.remove();
+        let tx = '';
+        try {
+            tx = await kxAiSnapshot();
+        }
+        catch (er) {
+            toast(String(er?.message || er));
+            return;
+        }
+        if (what === 'copy') {
+            try {
+                await navigator.clipboard.writeText(tx);
+                toast(TL('snap.copied'));
+            }
+            catch {
+                toast(TL('snap.copyFail'));
+            }
+            return;
+        }
+        if (what === 'dl') {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([tx], { type: 'text/markdown' }));
+            a.download = `nexus-snimek-${new Date().toISOString().slice(0, 10)}.md`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            toast(TL('snap.downloaded'));
+            return;
+        }
+        if (what === 'kaira') {
+            const kb = document.querySelector('[data-section="kaira"]');
+            if (kb)
+                kb.click();
+            else
+                Array.from(document.querySelectorAll('.topbar button,.topbar a')).find(b => b.textContent?.trim() === 'Kaira')?.click();
+            setTimeout(() => { const ta = document.querySelector('.content textarea'); if (ta) {
+                ta.value = tx + '\n\n' + TL('snap.askFirst');
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                ta.focus();
+                toast(TL('snap.inKaira'));
+            }
+            else {
+                void navigator.clipboard?.writeText(tx).catch(() => { });
+                toast(TL('snap.copied'));
+            } }, 900);
+        }
+    }
+    async function kxAiSnapshot() {
+        const D = 86400000;
+        const now = new Date();
+        const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const dow = (now.getDay() + 6) % 7;
+        const weekEnd = day0 + (7 - dow) * D;
+        const kinds = await kxSpaceKinds();
+        const sps = await runtime.memberships.listSpaces();
+        const fam = sps.find((s) => s.kind === 'FAMILY');
+        let child = false;
+        try {
+            child = !!fam && (await runtime.memberships.roleFor(fam.id, CURRENT_USER_ID)) === 'READ';
+        }
+        catch { }
+        const areaOf = (x) => { const ids = [...(x.spaceIds || []), x.spaceId].filter(Boolean).map((i) => String(kinds.get(String(i)) || '')); return ids.some(k => /COMPANY|WORKSHOP/.test(k)) ? 'F' : ids.length && ids.every(k => k === 'PERSONAL') ? 'M' : 'R'; };
+        let items = [];
+        try {
+            const s = await runtime.plannerAgenda.snapshot({ userId: CURRENT_USER_ID, scope: 'ALL', from: new Date(day0 - 30 * D).toISOString(), to: new Date(day0 + 8 * D).toISOString(), limit: 800 });
+            items = s?.items || [];
+        }
+        catch { }
+        try {
+            const pp = await agPlannedPays(day0, 8);
+            const names = pp.map((x) => String(x.title || '').toLowerCase());
+            items = items.filter((x) => !(x.kind === 'TASK' && names.some((n) => n && String(x.title || '').toLowerCase().includes(n.replace(/^demo\s*·\s*/, '')) && /k\u010d|plat/i.test(String(x.title || '')))));
+            items = items.concat(pp);
+        }
+        catch { }
+        let hidden = 0;
+        const keep = [];
+        for (const x of items) {
+            let hide = false;
+            try {
+                if (x.kind === 'TASK') {
+                    const tk = await runtime.tasks.get(String(x.id || ''));
+                    if (tk?.sensitive === true)
+                        hide = true;
+                }
+                else if (x.kind === 'CALENDAR_EVENT') {
+                    const ce = await runtime.calendar.get(String(x.id || '').split('@')[0]);
+                    if (ce?.sensitive === true)
+                        hide = true;
+                }
+                if (!hide && x.id) {
+                    const r = await runtime.entities.get(String(x.id)).catch(() => null);
+                    if (r?.data?.kxControls?.sensitive === true)
+                        hide = true;
+                }
+            }
+            catch { }
+            if (hide)
+                hidden++;
+            else
+                keep.push(x);
+        }
+        const at = (x) => Date.parse(x.dueAt || x.startsAt || x.at || x.date || '') || 0;
+        const open = (x) => !/DONE|COMPLETED|CANCEL/i.test(String(x.status || ''));
+        const money = (x) => { const a = Number(x.amount ?? x.data?.amount ?? 0); return a ? Math.abs(a) : 0; };
+        const kindIc = (x) => x.kind === 'PLANNED_PAY' || money(x) ? '💳' : x.kind === 'TASK' ? '✅' : '📅';
+        const title = (x) => String(x.title || '').replace(/^DEMO\s*·\s*/, '').trim();
+        const line = (x, withDate = false) => { const d = new Date(at(x)); const tm = (withDate ? d.toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' ' : '') + (d.getHours() || d.getMinutes() ? d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) + ' ' : ''); const m = money(x); return `- ${tm}${kindIc(x)} ${title(x)}${m ? ` – ${m.toLocaleString('cs-CZ')} ${x.currency && x.currency !== 'CZK' ? x.currency : 'K\u010d'}` : ''}`; };
+        const AREAS = child ? [['M', '👤 ' + TL('snap.mine')], ['R', '👪 ' + TL('snap.family')]] : [['R', '👪 ' + TL('snap.family')], ['F', '🏢 ' + TL('snap.company')], ['M', '👤 ' + TL('snap.mine')]];
+        const block = (h, list, withDate = false) => { const L = [`## ${h}`]; let any = false; for (const [k, lab] of AREAS) {
+            const xs = list.filter(x => areaOf(x) === k).sort((a, b) => at(a) - at(b));
+            if (!xs.length)
+                continue;
+            any = true;
+            L.push(`### ${lab}`, ...xs.map(x => line(x, withDate)));
+        } if (!any)
+            L.push(`- ${TL('snap.nothing')}`); return L.join('\n'); };
+        const fmtD = (t) => new Date(t).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric' });
+        const overdue = keep.filter(x => x.kind === 'TASK' && open(x) && at(x) && at(x) < day0);
+        const inR = (a, b) => keep.filter(x => { const t = at(x); return t >= a && t < b && (x.kind !== 'TASK' || open(x)); });
+        const out = [`# ${TL('snap.h1')} – ${now.toLocaleString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, '', `${TL('snap.intro')}`, ''];
+        if (overdue.length)
+            out.push(block(`⏰ ${TL('snap.overdue')}`, overdue, true), '');
+        out.push(block(`${TL('snap.today')} (${fmtD(day0)})`, inR(day0, day0 + D)), '', block(`${TL('snap.tomorrow')} (${fmtD(day0 + D)})`, inR(day0 + D, day0 + 2 * D)), '');
+        if (weekEnd > day0 + 2 * D)
+            out.push(block(`${TL('snap.restWeek')} (${TL('snap.until')} ${fmtD(weekEnd - D)})`, inR(day0 + 2 * D, weekEnd), true), '');
+        out.push(block(`${TL('snap.next7')} (${TL('snap.until')} ${fmtD(day0 + 7 * D)})`, inR(weekEnd > day0 + 7 * D ? day0 + 7 * D : weekEnd, day0 + 8 * D).filter(x => at(x) >= Math.max(weekEnd, day0 + 2 * D)), true), '');
+        /* alerts from hubs */
+        const alerts = [];
+        const stockDays = (log, perDay, key) => { const ev = [...log].sort((x, y) => String(x.date).localeCompare(String(y.date))); let s = 0, t0 = null; for (const x of ev) {
+            const t = Date.parse(x.date);
+            if (t0 !== null)
+                s = Math.max(0, s - perDay * ((t - t0) / D));
+            s = x.kind === 'SET' ? (+x[key] || 0) : s + (+x[key] || 0);
+            t0 = t;
+        } if (t0 !== null)
+            s = Math.max(0, s - perDay * ((Date.now() - t0) / D)); return perDay > 0 ? Math.floor(s / perDay + 0.01) : null; };
+        if (fam) {
+            try {
+                const pe = await runtime.entities.get('ENERGY.PELLETS.' + fam.id).catch(() => null);
+                const lg = pe?.data?.log || [];
+                const stock = lg.reduce((s, x) => s + (x.kind === 'IN' ? +x.kg : -x.kg), 0);
+                const outs = lg.filter((x) => x.kind === 'OUT');
+                if (outs.length >= 2) {
+                    const days = Math.max(1, (Date.parse(outs[outs.length - 1].date) - Date.parse(outs[0].date)) / D);
+                    const pd = outs.slice(1).reduce((s, x) => s + (+x.kg), 0) / days;
+                    if (pd > 0)
+                        alerts.push(`- 🪵 ${TL('snap.pellets').replace('{kg}', String(Math.round(Math.max(0, stock)))).replace('{n}', String(Math.floor(Math.max(0, stock) / pd)))}`);
+                }
+            }
+            catch { }
+            try {
+                const me = await runtime.entities.get('HEALTH.MEDS.' + fam.id).catch(() => null);
+                for (const m of (me?.data?.meds || [])) {
+                    const d = stockDays(m.log || [], (+m.dose || 0) * (+m.times || 0), 'n');
+                    if (d !== null)
+                        alerts.push(`- 💊 ${m.name}${m.who ? ' (' + m.who + ')' : ''}: ${TL('snap.days').replace('{n}', String(d))}${d < 7 ? ' ⚠' : ''}`);
+                }
+            }
+            catch { }
+            try {
+                const pf = await runtime.entities.get('PETS.FOOD.' + fam.id).catch(() => null);
+                for (const f of (pf?.data?.feeds || [])) {
+                    const d = stockDays(f.log || [], (+f.dailyG || 0) / 1000, 'kg');
+                    if (d !== null)
+                        alerts.push(`- 🦴 ${f.name}: ${TL('snap.days').replace('{n}', String(d))}${d < 7 ? ' ⚠' : ''}`);
+                }
+            }
+            catch { }
+        }
+        out.push(`## ⚠ ${TL('snap.alerts')}`, ...(alerts.length ? alerts : [`- ${TL('snap.nothing')}`]), '');
+        if (!child) {
+            const pay = inR(day0, day0 + 7 * D).filter(x => money(x));
+            const sumA = (k) => pay.filter(x => areaOf(x) === k).reduce((s, x) => s + money(x), 0);
+            out.push(`## 💳 ${TL('snap.money')}`, `- 👪 ${TL('snap.family')}: ${sumA('R').toLocaleString('cs-CZ')} K\u010d`, `- 🏢 ${TL('snap.company')}: ${sumA('F').toLocaleString('cs-CZ')} K\u010d`, `- 👤 ${TL('snap.mine')}: ${sumA('M').toLocaleString('cs-CZ')} K\u010d`, '');
+        }
+        if (hidden)
+            out.push(`🔒 ${TL('snap.hidden').replace('{n}', String(hidden))}`, '');
+        out.push(`## ${TL('snap.forAi')}`, TL('snap.prompt'));
+        return out.join('\n');
+    }
     async function kxPelBurnQuick() {
         try {
             if (kxPreview) {
