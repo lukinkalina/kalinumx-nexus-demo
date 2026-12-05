@@ -1880,6 +1880,36 @@ var KXAPP;
                     host.insertAdjacentHTML('beforeend', `<div class="kx-pel-hist"><b>📈 ${esc(TL('pel.hist'))}</b>${yoy !== null ? ` · ${esc(ys[ys.length - 1])} ${esc(TL('pel.vs'))} ${esc(ys[ys.length - 2])}: <b class="${yoy > 0 ? 'kx-warn' : 'kx-ok'}">${yoy > 0 ? '+' : ''}${fmtN(yoy, 1)} %</b>` : ''}<div class="kx-en-chart">${buys.slice(-16).map(x => { const pt = +x.priceT, tt = pt + ((+x.transport || 0) / Math.max(0.001, x.kg / 1000)); return `<div class="kx-en-bar" title="${esc(String(x.supplier || ''))}"><span class="kx-stk">${x.transport ? `<i class="tr" style="height:${Math.max(2, Math.round((tt - pt) / mx * 60))}px"></i>` : ''}<i style="height:${Math.max(4, Math.round(pt / mx * 60))}px"></i></span><small>${esc(fmtN(pt, 0))}</small><em>${esc(new Date(x.date).toLocaleDateString('cs-CZ', { month: 'numeric', year: '2-digit' }))}</em></div>`; }).join('')}</div><small class="muted">${esc(TL('pel.histNote'))}</small></div>`);
                 }
             }
+            /* 📊 heating seasons (1 Sep – 31 Aug): burned, bought, cost incl. transport, average price per tonne, change vs previous season */
+            {
+                const seasonOf = (d) => { const x = new Date(d); const y = x.getMonth() >= 8 ? x.getFullYear() : x.getFullYear() - 1; return `${y}/${String((y + 1) % 100).padStart(2, '0')}`; };
+                const SS = {};
+                for (const x of log) {
+                    const s = seasonOf(x.date);
+                    const o = (SS[s] = SS[s] || { out: 0, inn: 0, cost: 0, costKg: 0 });
+                    if (x.kind === 'OUT')
+                        o.out += +x.kg;
+                    else {
+                        o.inn += +x.kg;
+                        if (+x.priceT > 0) {
+                            o.cost += (+x.priceT) * (+x.kg / 1000) + (+x.transport || 0);
+                            o.costKg += +x.kg;
+                        }
+                    }
+                }
+                const ks = Object.keys(SS).sort();
+                if (ks.length) {
+                    const pct = (a, b) => b > 0 ? Math.round((a / b - 1) * 1000) / 10 : null;
+                    host.insertAdjacentHTML('beforeend', `<div class="kx-pel-seasons"><b>📊 ${esc(TL('pel.seasons'))}</b><table class="kx-calc-table"><thead><tr><th>${esc(TL('pel.season'))}</th><th>${esc(TL('pel.burnedT'))}</th><th>${esc(TL('pel.boughtT'))}</th><th>${esc(TL('pel.costS'))}</th><th>${esc(TL('pel.avgT'))}</th><th>${esc(TL('pel.vsPrev'))}</th></tr></thead><tbody>${ks.map((k, i) => {
+                        const o = SS[k];
+                        const avg = o.costKg > 0 ? o.cost / (o.costKg / 1000) : 0;
+                        const p = i ? SS[ks[i - 1]] : null;
+                        const pa = p && p.costKg > 0 ? p.cost / (p.costKg / 1000) : 0;
+                        const dP = p ? pct(avg, pa) : null, dU = p ? pct(o.out, p.out) : null;
+                        return `<tr><td>${esc(k)}</td><td>${fmtN(o.out / 1000, 2)} t</td><td>${fmtN(o.inn / 1000, 2)} t</td><td>${o.cost ? kc(o.cost) : '–'}</td><td>${avg ? kc(avg) : '–'}</td><td>${p ? `${dP !== null && avg ? `${esc(TL('pel.price'))} <b class="${dP > 0 ? 'kx-warn' : 'kx-ok'}">${dP > 0 ? '+' : ''}${fmtN(dP, 1)} %</b>` : ''}${dU !== null ? ` · ${esc(TL('pel.use'))} <b>${dU > 0 ? '+' : ''}${fmtN(dU, 1)} %</b>` : ''}` : '–'}</td></tr>`;
+                    }).join('')}</tbody></table><small class="muted">${esc(TL('pel.seasonsNote'))}</small></div>`);
+                }
+            }
             host.querySelector('[data-pel-burn]').onclick = () => void stAdd('OUT', bagKg).then(() => toast(TL('pel.burned').replace('{n}', '1')));
             host.querySelector('[data-pel-burnx]').onclick = () => { const n = Math.max(1, Math.round(+host.querySelector('[data-pel-burnn]').value || 1)); void stAdd('OUT', n * bagKg).then(() => toast(TL('pel.burned').replace('{n}', String(n)))); };
             host.querySelector('[data-pel-in]').onclick = () => { const r = calc(); if (!(r.kg > 0)) {
