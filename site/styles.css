@@ -2368,3 +2368,7 @@ html body [data-garden] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-gar
 .kx-snap-menu .btn{font-size:13.5px !important;padding:8px 12px !important;min-height:36px;justify-content:flex-start;text-align:left}.kx-snap-menu b{font-size:14px}.kx-snap-menu small{font-size:12px}
 
 [data-subcost] input[data-sbc-price]{width:100px}[data-subcost] select[data-sbc-per]{min-width:110px}
+
+html body [data-hcost] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-hcost] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-hcost] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-hcost] .kx-warn{color:#8f4f00}html body :is([data-hcost],[data-subcost],[data-grades],[data-garden]) .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}
+
+[data-wcover] input[data-wcv-price]{width:100px}html body :is([data-wcover],[data-aval]) .kx-ok{color:#5aa9ff;font-weight:700}html body :is([data-wcover],[data-aval]) .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body :is([data-wcover],[data-aval]) .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body :is([data-wcover],[data-aval]) .kx-warn{color:#8f4f00}

@@ -1,5 +1,5 @@
 /* N2.5v: identity of the window shown in a host = class + data markers of its root (the same window re-rendered keeps its key; another window has a different one) */
-function kxWinKey(m) { const r = m?.firstElementChild; return r ? String(r.className) + '|' + Object.keys(r.dataset || {}).sort().join(',') : ''; }
+function kxWinKey(m) { const r = m?.firstElementChild; /* N2.6b+: volatile markers (sizing, help sweep) must not change the window identity – a sizing pass between a click and its async save made the guard skip the re-render */ /* N2.6b+: volatile markers (sizing, help sweep) must not change the window identity – a sizing pass between a click and its async save made the guard skip the re-render */ return r ? String(r.className).split(/\s+/).filter(c => c && !/^(ag-sized|kx-sized)$/.test(c)).sort().join(' ') + '|' + Object.keys(r.dataset || {}).filter(k => !/^(agSized|kxSized|kxHelpDone|kxHelpLong)$/.test(k)).sort().join(',') : ''; }
 var KXAPP;
 (function (KXAPP) {
     const defaultWindows = [
@@ -2876,6 +2876,159 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: deepen other hubs): HOME – what the household costs: Family expenses by category this year vs the same period last year, monthly average, change %, monthly chart (transfers and savings excluded) */
+    function kxHomeCostSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.HOME')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-hcost]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.hcost = '1';
+        box.open = false;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' K\u010d';
+        const draw = async () => {
+            box.innerHTML = `<summary>📊 ${esc(TL('hc.title'))}</summary><p class="muted">…</p>`;
+            const sps = await runtime.memberships.listSpaces();
+            const fam = sps.find((s) => s.kind === 'FAMILY');
+            if (!fam) {
+                box.innerHTML = `<summary>📊 ${esc(TL('hc.title'))}</summary><p class="muted">${esc(TL('hc.noFam'))}</p>`;
+                return;
+            }
+            let mv = [];
+            try {
+                mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.LIST', { spaceId: fam.id }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+            }
+            catch (er) {
+                box.innerHTML = `<summary>📊 ${esc(TL('hc.title'))}</summary><p class="muted">${esc(String(er?.message || er))}</p>`;
+                return;
+            }
+            const now = new Date();
+            const y = now.getFullYear();
+            const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const skip = new Set(['AREA_TRANSFER', 'SAVINGS']);
+            const ex = mv.filter((m) => m.data?.kind === 'EXPENSE' && !skip.has(String(m.data?.category || '')));
+            const inY = (m, yy) => String(m.data.date).startsWith(String(yy)) && String(m.data.date).slice(5, 10) <= md;
+            const cats = {};
+            ex.forEach((m) => { const c = String(m.data.category || 'OTHER'); const o = (cats[c] = cats[c] || { a: 0, b: 0 }); if (inY(m, y))
+                o.a += +m.data.amount || 0;
+            else if (inY(m, y - 1))
+                o.b += +m.data.amount || 0; });
+            const rows = Object.entries(cats).filter(([, o]) => o.a || o.b).sort((p, q) => q[1].a - p[1].a);
+            const A = rows.reduce((s, [, o]) => s + o.a, 0), B = rows.reduce((s, [, o]) => s + o.b, 0); /* average only over the months with records (first year of use) */
+            const firstM = ex.filter((m) => inY(m, y)).reduce((mm, m) => Math.min(mm, +String(m.data.date).slice(5, 7)), now.getMonth() + 1);
+            const months = Math.max(1, now.getMonth() + 2 - firstM);
+            const pct = (a, b) => b > 0 ? Math.round((a / b - 1) * 1000) / 10 : null;
+            const mon = {};
+            ex.filter((m) => String(m.data.date) >= `${y - 1}-${md}`).forEach((m) => { const k = String(m.data.date).slice(0, 7); mon[k] = (mon[k] || 0) + (+m.data.amount || 0); });
+            const mk = Object.keys(mon).sort().slice(-12);
+            const mx = Math.max(1, ...mk.map(k => mon[k]));
+            const pA = pct(A, B);
+            box.innerHTML = `<summary>📊 ${esc(TL('hc.title'))}</summary>${rows.length ? `<div class="kx-cmp-out"><div>${esc(TL('hc.thisYear').replace('{y}', String(y)))}: <b>${kc(A)}</b> · ${esc(TL('hc.avg'))} <b>${kc(A / months)}</b> <small class="muted">(${esc(TL('hc.avgFrom').replace('{m}', String(firstM) + '/' + String(y)))})</small>${B ? ` · ${esc(TL('hc.lastYear'))} ${kc(B)} ${pA !== null ? `<span class="${pA > 0 ? 'kx-warn' : 'kx-ok'}">(${pA > 0 ? '+' : ''}${pA.toLocaleString('cs-CZ')} %)</span>` : ''}` : ''}</div></div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('hc.cat'))}</th><th>${esc(String(y))}</th><th>${esc(TL('hc.perMonth'))}</th><th>${esc(String(y - 1))}</th><th>${esc(TL('hc.change'))}</th></tr></thead><tbody>${rows.map(([c, o]) => { const p = pct(o.a, o.b); return `<tr><td>${esc(TL('fin.cat.' + c))}</td><td><b>${kc(o.a)}</b></td><td>${kc(o.a / months)}</td><td>${o.b ? kc(o.b) : '–'}</td><td>${p === null ? '–' : `<span class="${p > 0 ? 'kx-warn' : 'kx-ok'}">${p > 0 ? '+' : ''}${p.toLocaleString('cs-CZ')} %</span>`}</td></tr>`; }).join('')}</tbody></table>
+          ${mk.length ? `<div class="kx-en-chart">${mk.map(k => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[k] / mx * 60))}px"></i><small>${esc(Math.round(mon[k] / 1000).toLocaleString('cs-CZ'))} tis.</small><em>${esc(k.slice(5))}/${esc(k.slice(2, 4))}</em></div>`).join('')}</div>` : ''}
+          <small class="muted">${esc(TL('hc.note'))}</small>` : `<p class="muted">${esc(TL('hc.none'))}</p>`}`;
+        };
+        box.addEventListener('toggle', () => { if (box.open && !box.dataset.loaded) {
+            box.dataset.loaded = '1';
+            void draw();
+        } });
+        box.innerHTML = `<summary>📊 ${esc(TL('hc.title'))}</summary>`;
+    }
+    /* N2.6b+ (user: deepen other hubs): WARRANTY – overview of all products: warranty end (incl. extended), days left (✓ blue / ⚠ amber < 60 days / out of warranty), price per product (stored next to the record), value still under warranty */
+    function kxWarrantySweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.WARRANTY')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-wcover]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.wcover = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const WC = () => ({ ...lyCtx(), appCode: 'APP.KX.WARRANTY' });
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'WARRANTY.PRODUCT' && !r.archivedAt);
+            const rows = await Promise.all(items.map(async (r) => {
+                const ends = (r.data?.deadlines || []).filter((d) => /WARRANTY_END|EXTENDED_END/.test(String(d.kind)) && d.dueAt).map((d) => Date.parse(d.dueAt)).filter((x) => x > 0);
+                const end = ends.length ? Math.max(...ends) : 0;
+                const p = await runtime.entities.get('WTY.PRICE.' + r.id).catch(() => null);
+                return { r, end, days: end ? Math.round((end - day0) / D) : null, price: +(p?.data?.price || 0) };
+            }));
+            rows.sort((a, b) => (a.days === null ? 1e9 : a.days < 0 ? 1e8 - a.days : a.days) - (b.days === null ? 1e9 : b.days < 0 ? 1e8 - b.days : b.days));
+            const inW = rows.filter(x => x.days !== null && x.days >= 0);
+            const soon = inW.filter(x => x.days < 60);
+            const val = inW.reduce((s, x) => s + x.price, 0);
+            box.innerHTML = `<summary>🛡 ${esc(TL('wc.title'))}</summary>${rows.length ? `<div class="kx-cmp-out"><div>✓ ${esc(TL('wc.inW'))}: <b>${inW.length}</b> · ${esc(TL('wc.value'))}: <b>${kc(val)}</b>${soon.length ? ` · <span class="kx-warn">⚠ ${esc(TL('wc.soon').replace('{n}', String(soon.length)))}</span>` : ''}</div>${rows.some(x => x.days === null) ? `<small class="muted">${esc(TL('wc.noEnd'))}</small>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('wc.product'))}</th><th>${esc(TL('wc.bought'))}</th><th>${esc(TL('wc.end'))}</th><th>${esc(TL('wc.left'))}</th><th>${esc(TL('wc.price'))}</th></tr></thead><tbody>${rows.map(x => `<tr data-wcv-row="${esc(x.r.id)}"><td><b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.seller ? `<br><small class="muted">${esc(x.r.data.seller)}</small>` : ''}</td><td>${x.r.data?.purchaseDate ? esc(new Date(String(x.r.data.purchaseDate).slice(0, 10) + 'T12:00:00').toLocaleDateString('cs-CZ')) : '–'}</td><td>${x.end ? esc(new Date(x.end).toLocaleDateString('cs-CZ')) : '–'}</td><td>${x.days === null ? `<span class="muted">${esc(TL('wc.unknown'))}</span>` : x.days < 0 ? `<span class="muted">${esc(TL('wc.over'))}</span>` : x.days < 60 ? `<span class="kx-warn">⚠ ${esc(String(x.days))} ${esc(kxDaysWord(x.days))}</span>` : `<span class="kx-ok">✓ ${esc(String(x.days))} ${esc(kxDaysWord(x.days))}</span>`}</td><td><input type="number" min="0" step="1" data-wcv-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('wc.price'))}"></td></tr>`).join('')}</tbody></table><small class="muted">${esc(TL('wc.note'))}</small>` : `<p class="muted">${esc(TL('wc.none'))}</p>`}`;
+            box.querySelectorAll('[data-wcv-row]').forEach(tr => {
+                const id = String(tr.dataset.wcvRow);
+                const x = rows.find(y => y.r.id === id);
+                const pi = tr.querySelector('[data-wcv-price]');
+                pi.onchange = async () => { const price = Math.max(0, parseFloat(String(pi.value).replace(',', '.')) || 0); const cur = await runtime.entities.get('WTY.PRICE.' + id).catch(() => null); try {
+                    await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, price } } : { id: 'WTY.PRICE.' + id, type: 'WTY.PRICE', ownerApp: 'APP.KX.WARRANTY', schema: 'KX.WTY.PRICE/1', spaceIds: x.r.spaceIds || [], data: { productId: id, price } }, WC());
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); };
+            });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): ASSETS – value of property by kind and area (from the record's value field), nearest insurance / service deadlines */
+    function kxAssetSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.ASSETS')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-aval]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.aval = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const KIND = {};
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'ASSETS.ITEM' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const val = (r) => { const v = parseFloat(String(r.data?.value || '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : 0; };
+            const byKind = {};
+            const byArea = { R: 0, F: 0, M: 0 };
+            items.forEach((r) => { const k = String(r.data?.kind || 'OTHER'); byKind[k] = (byKind[k] || 0) + val(r); byArea[areaOf(r)] += val(r); });
+            const tot = Object.values(byKind).reduce((s, x) => s + x, 0);
+            const noVal = items.filter((r) => !val(r)).length;
+            const dl = [];
+            items.forEach((r) => (r.data?.deadlines || []).forEach((d) => { const t = Date.parse(d.dueAt || ''); if (t && /INSURANCE|SERVICE/.test(String(d.kind)))
+                dl.push({ r, d, t }); }));
+            dl.sort((a, b) => a.t - b.t);
+            const next = dl.filter(x => x.t >= day0).slice(0, 5);
+            const mx = Math.max(1, ...Object.values(byKind));
+            const kindLab = (k) => TL('av.kind.' + k) !== 'av.kind.' + k ? TL('av.kind.' + k) : k;
+            box.innerHTML = `<summary>💎 ${esc(TL('av.title'))}</summary>${items.length ? `<div class="kx-cmp-out">${tot ? `<div>${esc(TL('av.total'))}: <b>${kc(tot)}</b>${byArea.R ? ` · 👪 ${kc(byArea.R)}` : ''}${byArea.F ? ` · 🏢 ${kc(byArea.F)}` : ''}${byArea.M ? ` · 👤 ${kc(byArea.M)}` : ''}</div>` : ''}${noVal ? `<small class="muted">${esc(TL('av.noVal').replace('{n}', String(noVal)))}</small>` : ''}</div>
+          ${tot ? `<div class="kx-cmp-out">${Object.entries(byKind).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kx-cmp-row"><span>${esc(kindLab(k))}</span><i style="width:${Math.max(3, Math.round(v / mx * 100))}%"></i><b>${kc(v)}</b><small>${Math.round(v / tot * 100)} %</small></div>`).join('')}</div>` : ''}
+          ${next.length ? `<div class="kx-en-meter"><b>📅 ${esc(TL('av.next'))}</b>${next.map(x => { const dd = Math.round((x.t - day0) / D); return `<div class="kx-en-row"><span>${/INSURANCE/.test(x.d.kind) ? '🛡' : '🔧'} <b>${esc(String(x.r.data?.name || '').replace(/^DEMO\s*·\s*/, ''))}</b> · ${esc(String(x.d.title || (TL('av.dl.' + x.d.kind) !== 'av.dl.' + x.d.kind ? TL('av.dl.' + x.d.kind) : x.d.kind)))}</span><span>${esc(new Date(x.t).toLocaleDateString('cs-CZ'))} · ${dd < 30 ? `<span class="kx-warn">⚠ ${dd} ${esc(kxDaysWord(dd))}</span>` : `<span class="kx-ok">✓ ${dd} ${esc(kxDaysWord(dd))}</span>`}</span></div>`; }).join('')}</div>` : ''}
+          <small class="muted">${esc(TL('av.note'))}</small>` : `<p class="muted">${esc(TL('av.none'))}</p>`}`;
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3064,6 +3217,15 @@ var KXAPP;
     }
     catch { } try {
         kxSubsSweep();
+    }
+    catch { } try {
+        kxHomeCostSweep();
+    }
+    catch { } try {
+        kxWarrantySweep();
+    }
+    catch { } try {
+        kxAssetSweep();
     }
     catch { } try {
         kxHubxHelpSweep();
@@ -3653,6 +3815,11 @@ var KXAPP;
         } };
     }
     async function calendarCreateModal(prefill) {
+        /* N2.6b+: the reused window must not keep the previous form while data load (a stale, already “created” form was filled / closed without a draft) */ {
+            const m0 = el('#modal');
+            if (m0 && !m0.classList.contains('open') && m0.querySelector('#calendarCreateTitle'))
+                m0.innerHTML = '';
+        }
         const spaces = await runtime.memberships.listSpaces(), editable = [];
         const weight = r => ({ READ: 10, EDIT: 20, MANAGE: 30 }[r] || 0);
         for (const space of spaces) {
@@ -3666,11 +3833,12 @@ var KXAPP;
         }
         const preferredKinds = calendarUi.scope === 'PERSONAL' ? ['PERSONAL'] : calendarUi.scope === 'FAMILY' ? ['FAMILY'] : calendarUi.scope === 'COMPANY' ? ['COMPANY'] : calendarUi.scope === 'SHARED' ? ['SHARED'] : [];
         const preferred = editable.find(x => preferredKinds.includes(x.kind)) || editable[0];
+        const __kxEt = await eventTypes();
         const m = el('#modal');
         m.className = 'modal-wrap open';
         const defaultAt = new Date(Date.now() + 60 * 60 * 1000);
         const localAt = new Date(defaultAt.getTime() - defaultAt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-        m.innerHTML = `<div class="modal small"><div class="drawer-head"><div><b>Nová položka</b><small>Vytvoří canonical Event / Task / Alarm přes ActionBus</small></div><button class="icon-btn" data-close>×</button></div><div class="ins-section"><label>Typ<select id="calendarCreateType"><option value="CALENDAR_EVENT">Událost</option><option value="TASK">Úkol</option><option value="ALARM">Alarm</option></select></label><label data-et-wrap>${esc(TL('et.label'))}<select id="calendarCreateEType" data-keep-select><option value="">${esc(TL('et.none'))}</option>${(await eventTypes()).map((x) => `<option value="${esc(x.code)}">${esc(x.icon)} ${esc(x.name)}</option>`).join('')}</select></label><label>${esc(TL('cc.title'))}<input id="calendarCreateTitle" placeholder="Název položky"></label><label>${esc(TL('cc.area'))}<select id="calendarCreateSpace" title="${esc(TL('cc.areaHelp'))}">${editable.map(x => `<option value="${esc(x.id)}" title="${esc(x.kind)}" ${x.id === (agUi.scope === 'COMPANY' ? (editable.find((e) => e.kind === 'COMPANY') || preferred).id : agUi.scope === 'FAMILY' ? (editable.find((e) => e.kind === 'FAMILY') || preferred).id : preferred.id) ? 'selected' : ''}>${x.kind === 'SHARED' ? '👪🏢 ' : (x.kind === 'FAMILY' || x.kind === 'HOME') ? '👪 ' : (x.kind === 'COMPANY' || x.kind === 'WORKSHOP') ? '🏢 ' : x.kind === 'PERSONAL' ? '👤 ' : ''}${esc(x.name)}</option>`).join('')}${editable.some((x) => x.kind === 'FAMILY') && editable.some((x) => x.kind === 'COMPANY') ? `<option value="__BOTH__">👪 + 🏢 ${esc(TL('cc.both'))}</option>` : ''}</select></label><label>${esc(TL('cc.owner'))}<select id="calendarCreateOwner" data-calendar-create-owner>${plannerOwnerOptions().map(([code, label]) => `<option value="${esc(code)}">${esc(label)}</option>`).join('')}</select></label><label>${esc(TL('rep.dateTime'))}<input id="calendarCreateAt" type="datetime-local" value="${localAt}"></label><label>${esc(TL('rep.label'))}<select id="calendarCreateRepeat" data-kx-recur><option value="">${esc(TL('rep.none'))}</option><option value="FREQ=WEEKLY">${esc(TL('rep.weekly'))}</option><option value="FREQ=MONTHLY">${esc(TL('rep.monthly'))}</option><option value="FREQ=YEARLY">${esc(TL('rep.yearly'))}</option></select></label><span data-kx-draft-own hidden></span>${reminderPickerHtml()}<button class="btn" data-calendar-create-save>${esc(TL('cc.create'))}</button> <button class="btn ghost" data-calendar-create-draft>💾 ${esc(TL('draft.save'))}</button></div></div>`;
+        m.innerHTML = `<div class="modal small"><div class="drawer-head"><div><b>Nová položka</b><small>Vytvoří canonical Event / Task / Alarm přes ActionBus</small></div><button class="icon-btn" data-close>×</button></div><div class="ins-section"><label>Typ<select id="calendarCreateType"><option value="CALENDAR_EVENT">Událost</option><option value="TASK">Úkol</option><option value="ALARM">Alarm</option></select></label><label data-et-wrap>${esc(TL('et.label'))}<select id="calendarCreateEType" data-keep-select><option value="">${esc(TL('et.none'))}</option>${__kxEt.map((x) => `<option value="${esc(x.code)}">${esc(x.icon)} ${esc(x.name)}</option>`).join('')}</select></label><label>${esc(TL('cc.title'))}<input id="calendarCreateTitle" placeholder="Název položky"></label><label>${esc(TL('cc.area'))}<select id="calendarCreateSpace" title="${esc(TL('cc.areaHelp'))}">${editable.map(x => `<option value="${esc(x.id)}" title="${esc(x.kind)}" ${x.id === (agUi.scope === 'COMPANY' ? (editable.find((e) => e.kind === 'COMPANY') || preferred).id : agUi.scope === 'FAMILY' ? (editable.find((e) => e.kind === 'FAMILY') || preferred).id : preferred.id) ? 'selected' : ''}>${x.kind === 'SHARED' ? '👪🏢 ' : (x.kind === 'FAMILY' || x.kind === 'HOME') ? '👪 ' : (x.kind === 'COMPANY' || x.kind === 'WORKSHOP') ? '🏢 ' : x.kind === 'PERSONAL' ? '👤 ' : ''}${esc(x.name)}</option>`).join('')}${editable.some((x) => x.kind === 'FAMILY') && editable.some((x) => x.kind === 'COMPANY') ? `<option value="__BOTH__">👪 + 🏢 ${esc(TL('cc.both'))}</option>` : ''}</select></label><label>${esc(TL('cc.owner'))}<select id="calendarCreateOwner" data-calendar-create-owner>${plannerOwnerOptions().map(([code, label]) => `<option value="${esc(code)}">${esc(label)}</option>`).join('')}</select></label><label>${esc(TL('rep.dateTime'))}<input id="calendarCreateAt" type="datetime-local" value="${localAt}"></label><label>${esc(TL('rep.label'))}<select id="calendarCreateRepeat" data-kx-recur><option value="">${esc(TL('rep.none'))}</option><option value="FREQ=WEEKLY">${esc(TL('rep.weekly'))}</option><option value="FREQ=MONTHLY">${esc(TL('rep.monthly'))}</option><option value="FREQ=YEARLY">${esc(TL('rep.yearly'))}</option></select></label><span data-kx-draft-own hidden></span>${reminderPickerHtml()}<button class="btn" data-calendar-create-save>${esc(TL('cc.create'))}</button> <button class="btn ghost" data-calendar-create-draft>💾 ${esc(TL('draft.save'))}</button></div></div>`;
         /* N2.4y: drafts – „Uložit jako návrh“, auto-save when the form is closed with content, continue prefilled */
         const vals = () => ({ type: el('#calendarCreateType')?.value, title: el('#calendarCreateTitle')?.value || '', spaceId: el('#calendarCreateSpace')?.value, owner: el('#calendarCreateOwner')?.value, at: el('#calendarCreateAt')?.value, repeat: m.querySelector('#calendarCreateRepeat')?.value || '' });
         /* the window element is reused – flags of the previous use must not survive (else a second draft would never be saved) */ delete m.dataset.created;
