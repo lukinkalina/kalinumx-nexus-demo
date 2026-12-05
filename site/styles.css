@@ -2350,3 +2350,5 @@ html[data-kx-scheme="light"] body :is(.ph-card,.ph-card.ph-unavailable,article.w
 html[data-kx-scheme="light"] body .content :is(.kx-pk-hol,.kx-pk-hol *,[class*="hol"] b,[class*="hol"] em){color:#6e3d00 !important}
 
 .kx-pel-seasons{margin-top:12px}.kx-pel-seasons table{width:100%;margin-top:6px;font-size:13px}.kx-pel-seasons .kx-ok{color:#5aa9ff}.kx-pel-seasons .kx-warn{color:#e6a141}html[data-kx-scheme="light"] .kx-pel-seasons .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] .kx-pel-seasons .kx-warn{color:#8f4f00}
+
+html body [data-fuel] :is(.kx-en-bar i){background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}

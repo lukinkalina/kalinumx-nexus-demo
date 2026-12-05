@@ -2278,6 +2278,126 @@ var KXAPP;
         (pel || root.querySelector(':scope > .kx-hubx-help'))?.insertAdjacentElement('afterend', box) || root.insertAdjacentElement('afterbegin', box);
         void enLoad().then(draw).catch(() => draw());
     }
+    /* N2.6b+ (user: deepen other hubs): VEHICLES – fuel log (km, litres, price, full tank) → l/100 km between full tanks, cost per km, monthly fuel costs, Finance expense, odometer update; shared in the vehicle's area */
+    function kxFuelSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.VEHICLES')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-fuel]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.fuel = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' K\u010d';
+        const nf = (x, d = 1) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
+        const FC = () => ({ ...lyCtx(), appCode: 'APP.KX.VEHICLES' });
+        let sel = '';
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const cars = all.filter((r) => r.type === 'VEHICLES.VEHICLE' && !r.archivedAt).sort((x, y) => String(x.data?.name || '').localeCompare(String(y.data?.name || ''), 'cs'));
+            if (!sel || !cars.some((c) => c.id === sel))
+                sel = cars[0]?.id || '';
+            const car = cars.find((c) => c.id === sel);
+            const fills = all.filter((r) => r.type === 'VEHICLES.FUEL' && !r.archivedAt && r.data?.vehicleId === sel).map((r) => ({ id: r.id, ...r.data })).sort((x, y) => (+x.km) - (+y.km) || String(x.date).localeCompare(String(y.date)));
+            /* consumption between full tanks */
+            const cons = []; /* litres filled after the previous full tank up to this full tank */
+            {
+                let prev = null, sum = 0;
+                for (const f of fills) {
+                    if (prev)
+                        sum += +f.liters || 0;
+                    if (f.full) {
+                        if (prev && +f.km > +prev.km)
+                            cons.push({ date: f.date, l100: sum / ((+f.km) - (+prev.km)) * 100 });
+                        prev = f;
+                        sum = 0;
+                    }
+                }
+            }
+            const avgL = cons.length ? cons.reduce((s, x) => s + x.l100, 0) / cons.length : 0;
+            const cost = fills.reduce((s, f) => s + (+f.total || 0), 0);
+            const span = fills.length > 1 ? (+fills[fills.length - 1].km) - (+fills[0].km) : 0;
+            const costKm = span > 0 ? (cost - (+fills[0].total || 0)) / span : 0; /* fuel used between the first and the last fill = all fills after the first */
+            const mon = {};
+            fills.forEach((f) => { const m = String(f.date).slice(0, 7); mon[m] = (mon[m] || 0) + (+f.total || 0); });
+            const mk = Object.keys(mon).sort().slice(-12);
+            const mx = Math.max(1, ...mk.map(m => mon[m]));
+            box.innerHTML = `<summary>⛽ ${esc(TL('fuel.title'))}</summary>${cars.length ? `<div class="kx-pel-grid" data-keep-select>
+          <label class="kx-lf"><span>${esc(TL('fuel.car'))}</span><select data-fu="car">${cars.map((c) => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(String(c.data?.name || c.title || c.id))}${c.data?.plate ? ' · ' + esc(c.data.plate) : ''}</option>`).join('')}</select></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.date'))}</span><input type="date" data-fu="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.km'))}</span><input type="number" step="1" data-fu="km" placeholder="${esc(String(car?.data?.odometerKm || ''))}"></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.liters'))}</span><input type="number" step="0.01" data-fu="liters" placeholder="45,5"></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.price'))}</span><input type="number" step="0.01" data-fu="price" placeholder="38,9"></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.total'))}</span><input type="number" step="0.01" data-fu="total" placeholder="${esc(TL('fuel.totalPh'))}"></label>
+          <label class="kx-lf"><span>${esc(TL('fuel.station'))}</span><input type="text" data-fu="station" placeholder="${esc(TL('fuel.stationPh'))}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-fu="full" checked> ${esc(TL('fuel.full'))}</label><label class="kx-chk"><input type="checkbox" data-fu="fin" checked> ${esc(TL('fuel.toFin'))}</label><button type="button" class="btn" data-fu-add title="${esc(TL('fuel.addHelp'))}">⛽ ${esc(TL('fuel.add'))}</button></div>
+          <div class="kx-cmp-out">${fills.length ? `<div>📏 ${esc(TL('fuel.avg'))}: <b>${avgL ? nf(avgL, 1) + ' l/100 km' : '–'}</b> · ${esc(TL('fuel.costKm'))}: <b>${costKm ? kc(costKm) : '–'}</b> · ${esc(TL('fuel.sum'))}: <b>${kc(cost)}</b> (${fills.length}×)</div>${!avgL ? `<small class="muted">${esc(TL('fuel.needTwo'))}</small>` : ''}` : `<small class="muted">${esc(TL('fuel.none'))}</small>`}</div>
+          ${mk.length ? `<div class="kx-en-chart" title="${esc(TL('fuel.chart'))}">${mk.map(m => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[m] / mx * 60))}px"></i><small>${esc(Math.round(mon[m]).toLocaleString('cs-CZ'))}</small><em>${esc(m.slice(5))}/${esc(m.slice(2, 4))}</em></div>`).join('')}</div>` : ''}
+          ${fills.length ? `<div class="kx-en-meter">${fills.slice(-6).reverse().map((f) => `<div class="kx-en-row"><span>${esc(new Date(f.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(nf(+f.km, 0))} km</b> · ${esc(nf(+f.liters, 2))} l${f.full ? ' · ' + esc(TL('fuel.fullShort')) : ''}</span><span>${kc(+f.total || 0)}${f.station ? ' · ' + esc(f.station) : ''}</span><button type="button" class="btn ghost compact" data-fu-del="${esc(f.id)}" title="${esc(TL('fuel.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}` : `<p class="muted">${esc(TL('fuel.noCar'))}</p>`}`;
+            const g = (k) => box.querySelector(`[data-fu="${k}"]`);
+            g('car')?.addEventListener('change', () => { sel = String(g('car').value); void draw(); });
+            const syncTotal = () => { const l = parseFloat(String(g('liters')?.value || '').replace(',', '.')), p = parseFloat(String(g('price')?.value || '').replace(',', '.')); if (l > 0 && p > 0 && g('total'))
+                g('total').placeholder = (Math.round(l * p * 100) / 100).toLocaleString('cs-CZ'); };
+            g('liters')?.addEventListener('input', syncTotal);
+            g('price')?.addEventListener('input', syncTotal);
+            box.querySelector('[data-fu-add]')?.addEventListener('click', async () => {
+                const num = (k) => { const v = parseFloat(String(g(k)?.value || '').replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+                const km = num('km'), l = num('liters');
+                let total = num('total');
+                if (!total && l && num('price'))
+                    total = Math.round(l * num('price') * 100) / 100;
+                if (!(km > 0) || !(l > 0)) {
+                    toast(TL('fuel.need'));
+                    return;
+                }
+                const sp = car?.spaceIds || [];
+                const date = String(g('date').value || new Date().toISOString().slice(0, 10));
+                try {
+                    await runtime.entities.save({ id: 'VEHICLES.FUEL.F' + Date.now().toString(36), type: 'VEHICLES.FUEL', ownerApp: 'APP.KX.VEHICLES', schema: 'KX.VEHICLES.FUEL/1', spaceIds: sp, data: { vehicleId: sel, date, km, liters: l, price: num('price'), total, full: !!g('full')?.checked, station: String(g('station')?.value || '').slice(0, 80) } }, FC());
+                    if (km > (+car?.data?.odometerKm || 0)) {
+                        try {
+                            const cur = await runtime.entities.get(sel);
+                            await runtime.actions.invoke('ACTION.VEHICLES.ODOMETER.RECORD', { id: sel, expectedRevision: cur?.revision, odometerKm: km }, { ...FC(), permissions: ['VEHICLES.VEHICLE.EDIT'] });
+                        }
+                        catch { }
+                    }
+                    if (g('fin')?.checked && total > 0) {
+                        try {
+                            const kinds = await kxSpaceKinds();
+                            const all2 = await runtime.memberships.listSpaces();
+                            const byKind = (k) => all2.find((s) => s.kind === k && !s.archivedAt)?.id;
+                            const kk = sp.map((id) => String(kinds.get(String(id)) || '')); /* Finance areas: Dům / Společné → Rodina, Dílna → Firma (user split) */
+                            const target = kk.includes('COMPANY') || kk.includes('WORKSHOP') ? (sp[kk.indexOf('COMPANY')] || byKind('COMPANY')) : kk.includes('FAMILY') ? sp[kk.indexOf('FAMILY')] : kk.includes('PERSONAL') ? sp[kk.indexOf('PERSONAL')] : byKind('FAMILY');
+                            const company = kk.includes('COMPANY') || kk.includes('WORKSHOP');
+                            await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date, amount: total, currency: 'CZK', category: company ? 'SHIPPING' : 'CAR', counterparty: String(g('station')?.value || TL('fuel.title')), note: `${TL('fuel.note')} ${nf(l, 2)} l · ${String(car?.data?.name || '')} · ${nf(km, 0)} km` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                    }
+                    toast(TL('fuel.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            });
+            box.querySelectorAll('[data-fu-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('fuel.delQ')))
+                return; try {
+                const cur = await runtime.entities.get(String(b.dataset.fuDel));
+                if (cur)
+                    await runtime.entities.save({ ...cur, expectedRevision: cur.revision, archivedAt: new Date().toISOString() }, FC());
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -2448,6 +2568,9 @@ var KXAPP;
     }
     catch { } try {
         kxEnergySweep();
+    }
+    catch { } try {
+        kxFuelSweep();
     }
     catch { } try {
         kxHubxHelpSweep();
