@@ -2447,19 +2447,19 @@ var KXAPP;
             const mk = Object.keys(mon).sort().slice(-12);
             const mx = Math.max(1, ...mk.map(k => mon[k]));
             box.innerHTML = `<summary>🦴 ${esc(TL('pet.title'))}</summary>
-          ${feeds.length ? `<div class="kx-en-meter">${feeds.map((f, i) => { const s = stockOf(f); const low = s.days !== null && s.days < 7; return `<div class="kx-en-row"><span><b>${esc(f.name)}</b> · ${esc(nf(+f.dailyG || 0, 0))} g/${esc(TL('pet.day'))}</span><span>${esc(TL('pet.left'))} <b>${esc(nf(s.kg, 1))} kg</b>${s.days !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pet.buy'))} – ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>`}` : ''}</span><button type="button" class="btn ghost compact" data-pf-set="${i}" title="${esc(TL('pet.setHelp'))}">⚖ ${esc(TL('pet.set'))}</button><button type="button" class="btn ghost compact" data-pf-del="${i}" title="${esc(TL('pet.delHelp'))}">🗑</button></div>`; }).join('')}</div>` : `<p class="muted">${esc(TL('pet.none'))}</p>`}
+          ${feeds.length ? `<div class="kx-en-meter">${feeds.map((f, i) => { const s = stockOf(f); const low = s.days !== null && s.days < 7; return `<div class="kx-en-row"><span><b>${esc(f.name)}</b> · ${esc(nf(+f.dailyG || 0, 0))} g/${esc(TL('pet.day'))}</span><span>${esc(TL('pet.left'))} <b>${esc(nf(s.kg, 1))} kg</b>${s.days !== null ? ` · ${low ? `<span class="kx-warn">⚠ ${esc(TL('pet.buy'))} – ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>` : `<span class="kx-ok">✓ ${esc(TL('pet.days').replace('{n}', String(s.days)).replace('{d}', kxDaysWord(Number(s.days))))}</span>`}` : ''}</span><button type="button" class="btn ghost compact" data-pfd-set="${i}" title="${esc(TL('pet.setHelp'))}">⚖ ${esc(TL('pet.set'))}</button><button type="button" class="btn ghost compact" data-pfd-del="${i}" title="${esc(TL('pet.delHelp'))}">🗑</button></div>`; }).join('')}</div>` : `<p class="muted">${esc(TL('pet.none'))}</p>`}
           <div class="kx-pel-grid" data-keep-select>
-            <label class="kx-lf"><span>${esc(TL('pet.feed'))}</span><input type="text" list="kx-pf-names" data-pf="name" placeholder="${esc(TL('pet.feedPh'))}"><datalist id="kx-pf-names">${feeds.map((f) => `<option value="${esc(f.name)}">`).join('')}</datalist></label>
-            <label class="kx-lf"><span>${esc(TL('pet.daily'))}</span><input type="number" min="0" step="10" data-pf="dailyG" placeholder="300"></label>
-            <label class="kx-lf"><span>${esc(TL('pet.kg'))}</span><input type="number" min="0" step="0.5" data-pf="kg" placeholder="15"></label>
-            <label class="kx-lf"><span>${esc(TL('pet.price'))}</span><input type="number" min="0" step="1" data-pf="price" placeholder="1290"></label>
-            <label class="kx-lf"><span>${esc(TL('pet.date'))}</span><input type="date" data-pf="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
-          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-pf="fin" checked> ${esc(TL('pet.toFin'))}</label><button type="button" class="btn" data-pf-add title="${esc(TL('pet.addHelp'))}">＋ ${esc(TL('pet.add'))}</button><small class="muted">${esc(TL('pet.note'))}</small></div>
+            <label class="kx-lf"><span>${esc(TL('pet.feed'))}</span><input type="text" list="kx-pf-names" data-pfd="name" placeholder="${esc(TL('pet.feedPh'))}"><datalist id="kx-pf-names">${feeds.map((f) => `<option value="${esc(f.name)}">`).join('')}</datalist></label>
+            <label class="kx-lf"><span>${esc(TL('pet.daily'))}</span><input type="number" min="0" step="10" data-pfd="dailyG" placeholder="300"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.kg'))}</span><input type="number" min="0" step="0.5" data-pfd="kg" placeholder="15"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.price'))}</span><input type="number" min="0" step="1" data-pfd="price" placeholder="1290"></label>
+            <label class="kx-lf"><span>${esc(TL('pet.date'))}</span><input type="date" data-pfd="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-pfd="fin" checked> ${esc(TL('pet.toFin'))}</label><button type="button" class="btn" data-pfd-add title="${esc(TL('pet.addHelp'))}">＋ ${esc(TL('pet.add'))}</button><small class="muted">${esc(TL('pet.note'))}</small></div>
           <div class="kx-cmp-out"><div>💰 ${esc(TL('pet.costYear').replace('{y}', y))}: <b>${kc(yr)}</b></div></div>
           ${mk.length ? `<div class="kx-en-chart">${mk.map(k => `<div class="kx-en-bar"><i style="height:${Math.max(4, Math.round(mon[k] / mx * 60))}px"></i><small>${esc(Math.round(mon[k]).toLocaleString('cs-CZ'))}</small><em>${esc(k.slice(5))}/${esc(k.slice(2, 4))}</em></div>`).join('')}</div>` : ''}`;
-            const g = (k) => box.querySelector(`[data-pf="${k}"]`);
+            const g = (k) => box.querySelector(`[data-pfd="${k}"]`);
             const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
-            box.querySelector('[data-pf-add]').onclick = async () => {
+            box.querySelector('[data-pfd-add]').onclick = async () => {
                 const name = String(g('name').value || '').trim().slice(0, 60);
                 if (!name || !(num('kg') > 0)) {
                     toast(TL('pet.need'));
@@ -2486,17 +2486,17 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-pf-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('pet.setQ')); if (v === null)
+            box.querySelectorAll('[data-pfd-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('pet.setQ')); if (v === null)
                 return; const kg = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(kg) || kg < 0)
-                return; const { feeds: F } = await load(); const f = F[Number(b.dataset.pfSet)]; if (!f)
+                return; const { feeds: F } = await load(); const f = F[Number(b.dataset.pfdSet)]; if (!f)
                 return; f.log = [...(f.log || []), { date: new Date().toISOString(), kg, kind: 'SET' }].slice(-300); try {
                 await save(F);
             }
             catch (er) {
                 toast(String(er?.message || er));
             } void draw(); });
-            box.querySelectorAll('[data-pf-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('pet.delQ')))
-                return; const { feeds: F } = await load(); F.splice(Number(b.dataset.pfDel), 1); try {
+            box.querySelectorAll('[data-pfd-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('pet.delQ')))
+                return; const { feeds: F } = await load(); F.splice(Number(b.dataset.pfdDel), 1); try {
                 await save(F);
             }
             catch (er) {
@@ -2630,6 +2630,174 @@ var KXAPP;
                 return; const { meds: M } = await load(); const m = M[Number(b.dataset.mdDel)]; if (m?.taskId)
                 await runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id: m.taskId }, { ...lyCtx(), permissions: ['CORE.TASK.EDIT'] }).catch(() => { }); M.splice(Number(b.dataset.mdDel), 1); try {
                 await save(M);
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): SCHOOL – grades with weights (1–5, ±), weighted average per subject and overall per child, amber warning from 3.5; shared for the family (parents write, children read) */
+    function kxGradeSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.SCHOOL')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-grades]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.grades = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SCHOOL' });
+        let fam = '';
+        let kid = '';
+        const val = (g) => { const m = String(g).trim().match(/^([1-5])\s*([+\-−])?$/); if (!m)
+            return null; let v = +m[1]; if (m[2] === '+')
+            v -= 0.25; if (m[2] === '-' || m[2] === '−')
+            v += 0.25; return Math.min(5, Math.max(1, v)); };
+        const load = async () => { if (!fam) {
+            const sps = await runtime.memberships.listSpaces();
+            fam = (sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID))?.id || '';
+        } const e = await runtime.entities.get('SCHOOL.GRADES.' + fam).catch(() => null); return { ent: e, list: (e?.data?.grades || []) }; };
+        const save = async (list) => { const { ent } = await load(); await runtime.entities.save(ent ? { ...ent, expectedRevision: ent.revision, data: { ...ent.data, grades: list } } : { id: 'SCHOOL.GRADES.' + fam, type: 'SCHOOL.GRADES', ownerApp: 'APP.KX.SCHOOL', schema: 'KX.SCHOOL.GRADES/1', spaceIds: [fam], data: { grades: list } }, SC()); };
+        const nf = (x) => x.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const draw = async () => {
+            const { list } = await load();
+            const kids = [...new Set(list.map((g) => String(g.kid)))].filter(Boolean);
+            if (!kid || !kids.includes(kid))
+                kid = kids[0] || '';
+            const mine = list.filter((g) => g.kid === kid);
+            const subj = {};
+            mine.forEach((g) => { const v = val(g.grade); if (v === null)
+                return; const o = (subj[g.subject] = subj[g.subject] || { s: 0, w: 0, n: 0 }); const w = Math.max(1, +g.weight || 1); o.s += v * w; o.w += w; o.n++; });
+            const rows = Object.entries(subj).map(([k, o]) => ({ k, avg: o.s / o.w, n: o.n })).sort((a, b) => b.avg - a.avg);
+            const tot = rows.length ? rows.reduce((s, r) => s + r.avg, 0) / rows.length : 0;
+            box.innerHTML = `<summary>📚 ${esc(TL('gr.title'))}</summary>
+          ${kids.length ? `<div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gr.kid'))}</span><select data-gr-kid>${kids.map(k => `<option ${k === kid ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>${rows.length ? `<div>🎓 ${esc(TL('gr.total'))}: <b>${nf(tot)}</b></div>` : ''}</div>
+          ${rows.length ? `<table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('gr.subject'))}</th><th>${esc(TL('gr.avg'))}</th><th>${esc(TL('gr.count'))}</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.k)}</td><td><b>${nf(r.avg)}</b></td><td>${r.n}</td><td>${r.avg >= 3.5 ? `<span class="kx-warn">⚠ ${esc(TL('gr.warn'))}</span>` : `<span class="kx-ok">✓</span>`}</td></tr>`).join('')}</tbody></table>` : ''}
+          <div class="kx-en-meter">${mine.slice(-6).reverse().map((g) => `<div class="kx-en-row"><span><b>${esc(g.grade)}</b> · ${esc(g.subject)} · ${esc(TL('gr.weightIn'))} ${esc(String(g.weight || 1))}${g.note ? ' · ' + esc(g.note) : ''}</span><span class="muted">${esc(new Date(g.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-gr-del="${esc(g.id)}" title="${esc(TL('gr.delHelp'))}">🗑</button></div>`).join('')}</div>` : `<p class="muted">${esc(TL('gr.none'))}</p>`}
+          <div class="kx-pel-grid">
+            <label class="kx-lf"><span>${esc(TL('gr.kid'))}</span><input type="text" list="kx-gr-kids" data-gr="kid" value="${esc(kid)}" placeholder="${esc(TL('gr.kidPh'))}"><datalist id="kx-gr-kids">${kids.map(k => `<option value="${esc(k)}">`).join('')}</datalist></label>
+            <label class="kx-lf"><span>${esc(TL('gr.subject'))}</span><input type="text" list="kx-gr-subj" data-gr="subject" placeholder="${esc(TL('gr.subjectPh'))}"><datalist id="kx-gr-subj">${[...new Set(mine.map((g) => g.subject))].map(s => `<option value="${esc(String(s))}">`).join('')}</datalist></label>
+            <label class="kx-lf"><span>${esc(TL('gr.grade'))}</span><input type="text" data-gr="grade" maxlength="3" placeholder="1, 2-, 3+"></label>
+            <label class="kx-lf"><span>${esc(TL('gr.weight'))}</span><input type="number" min="1" max="10" step="1" data-gr="weight" placeholder="1"></label>
+            <label class="kx-lf"><span>${esc(TL('gr.date'))}</span><input type="date" data-gr="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+            <label class="kx-lf"><span>${esc(TL('gr.note'))}</span><input type="text" data-gr="note" placeholder="${esc(TL('gr.notePh'))}"></label></div>
+          <div class="kx-pel-act"><button type="button" class="btn" data-gr-add title="${esc(TL('gr.addHelp'))}">＋ ${esc(TL('gr.add'))}</button><small class="muted">${esc(TL('gr.hint'))}</small></div>`;
+            box.querySelector('[data-gr-kid]')?.addEventListener('change', e => { kid = String(e.target.value); void draw(); });
+            const g = (k) => box.querySelector(`[data-gr="${k}"]`);
+            box.querySelector('[data-gr-add]').onclick = async () => {
+                const k = String(g('kid').value || '').trim().slice(0, 40), s = String(g('subject').value || '').trim().slice(0, 40), gr = String(g('grade').value || '').trim().replace('−', '-');
+                if (!k || !s || val(gr) === null) {
+                    toast(TL('gr.need'));
+                    return;
+                }
+                const { list: L } = await load();
+                L.push({ id: 'G' + Date.now().toString(36), kid: k, subject: s, grade: gr, weight: Math.min(10, Math.max(1, Math.round(+g('weight').value || 1))), date: String(g('date').value || new Date().toISOString().slice(0, 10)), note: String(g('note').value || '').slice(0, 80) });
+                kid = k;
+                try {
+                    await save(L.slice(-1000));
+                    toast(TL('gr.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            };
+            box.querySelectorAll('[data-gr-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gr.delQ')))
+                return; const { list: L } = await load(); try {
+                await save(L.filter((x) => x.id !== b.dataset.grDel));
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): GARDEN – harvest (crop, kg, shop price) → savings, costs (→ Finance), yearly balance per crop, net benefit, comparison with last year */
+    function kxGardenSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.GARDEN')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-garden]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.garden = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' K\u010d';
+        const nf = (x, d = 1) => x.toLocaleString('cs-CZ', { maximumFractionDigits: d });
+        const GC = () => ({ ...lyCtx(), appCode: 'APP.KX.GARDEN' });
+        let fam = '';
+        let year = String(new Date().getFullYear());
+        const load = async () => { if (!fam) {
+            const sps = await runtime.memberships.listSpaces();
+            fam = (sps.find((s) => s.kind === 'FAMILY') || sps.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID))?.id || '';
+        } const e = await runtime.entities.get('GARDEN.LOG.' + fam).catch(() => null); return { ent: e, log: (e?.data?.log || []) }; };
+        const save = async (log) => { const { ent } = await load(); await runtime.entities.save(ent ? { ...ent, expectedRevision: ent.revision, data: { ...ent.data, log } } : { id: 'GARDEN.LOG.' + fam, type: 'GARDEN.LOG', ownerApp: 'APP.KX.GARDEN', schema: 'KX.GARDEN.LOG/1', spaceIds: [fam], data: { log } }, GC()); };
+        const sum = (log, y) => { const L = log.filter((x) => String(x.date).startsWith(y)); const crops = {}; let cost = 0; L.forEach((x) => { if (x.kind === 'COST')
+            cost += +x.amount || 0;
+        else {
+            const c = (crops[x.crop] = crops[x.crop] || { kg: 0, val: 0 });
+            c.kg += +x.kg || 0;
+            c.val += (+x.kg || 0) * (+x.price || 0);
+        } }); const val = Object.values(crops).reduce((s, c) => s + c.val, 0); return { crops, cost, val, net: val - cost, n: L.length }; };
+        const draw = async () => {
+            const { log } = await load();
+            const years = [...new Set(log.map((x) => String(x.date).slice(0, 4)))].sort().reverse();
+            if (!years.includes(year))
+                years.unshift(year);
+            const cur = sum(log, year), prev = sum(log, String(+year - 1));
+            box.innerHTML = `<summary>🌱 ${esc(TL('gd.title'))}</summary>
+          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gd.year'))}</span><select data-gd-year>${years.map(y => `<option ${y === year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
+            <div>🧺 ${esc(TL('gd.value'))}: <b>${kc(cur.val)}</b> · 💸 ${esc(TL('gd.cost'))}: <b>${kc(cur.cost)}</b> · ${cur.net >= 0 ? `<span class="kx-ok">✓ ${esc(TL('gd.net'))} ${kc(cur.net)}</span>` : `<span class="kx-warn">⚠ ${esc(TL('gd.loss'))} ${kc(-cur.net)}</span>`}${prev.n ? ` · ${esc(TL('gd.vsPrev'))} ${kc(prev.net)}` : ''}</div></div>
+          ${Object.keys(cur.crops).length ? `<table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('gd.crop'))}</th><th>${esc(TL('gd.kg'))}</th><th>${esc(TL('gd.valueCol'))}</th><th>${esc(TL('gd.prevKg'))}</th></tr></thead><tbody>${Object.entries(cur.crops).sort((a, b) => b[1].val - a[1].val).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${nf(c.kg)} kg</td><td>${kc(c.val)}</td><td>${prev.crops[k] ? nf(prev.crops[k].kg) + ' kg' : '–'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(TL('gd.none'))}</p>`}
+          <div class="kx-pel-grid" data-keep-select>
+            <label class="kx-lf"><span>${esc(TL('gd.kind'))}</span><select data-gd="kind"><option value="HARVEST">🧺 ${esc(TL('gd.harvest'))}</option><option value="COST">💸 ${esc(TL('gd.costOne'))}</option></select></label>
+            <label class="kx-lf"><span>${esc(TL('gd.what'))}</span><input type="text" list="kx-gd-crops" data-gd="crop" placeholder="${esc(TL('gd.whatPh'))}"><datalist id="kx-gd-crops">${[...new Set(log.filter((x) => x.kind !== 'COST').map((x) => x.crop))].map(c => `<option value="${esc(String(c))}">`).join('')}</datalist></label>
+            <label class="kx-lf" data-gd-h><span>${esc(TL('gd.kg'))}</span><input type="number" min="0" step="0.1" data-gd="kg" placeholder="5"></label>
+            <label class="kx-lf" data-gd-h><span>${esc(TL('gd.price'))}</span><input type="number" min="0" step="0.5" data-gd="price" placeholder="45"></label>
+            <label class="kx-lf" data-gd-c hidden><span>${esc(TL('gd.amount'))}</span><input type="number" min="0" step="1" data-gd="amount" placeholder="250"></label>
+            <label class="kx-lf"><span>${esc(TL('gd.date'))}</span><input type="date" data-gd="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk" data-gd-c hidden><input type="checkbox" data-gd="fin" checked> ${esc(TL('gd.toFin'))}</label><button type="button" class="btn" data-gd-add title="${esc(TL('gd.addHelp'))}">＋ ${esc(TL('gd.add'))}</button><small class="muted">${esc(TL('gd.hint'))}</small></div>
+          ${log.length ? `<div class="kx-en-meter">${log.slice(-5).reverse().map((x) => `<div class="kx-en-row"><span>${x.kind === 'COST' ? '💸 ' + esc(x.crop) + ' · <b>' + kc(+x.amount || 0) + '</b>' : '🧺 ' + esc(x.crop) + ' · <b>' + nf(+x.kg || 0) + ' kg</b> · ' + kc((+x.kg || 0) * (+x.price || 0))}</span><span class="muted">${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-gd-del="${esc(x.id)}" title="${esc(TL('gd.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}`;
+            const g = (k) => box.querySelector(`[data-gd="${k}"]`);
+            const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+            const sync = () => { const c = g('kind').value === 'COST'; box.querySelectorAll('[data-gd-h]').forEach(e => e.hidden = c); box.querySelectorAll('[data-gd-c]').forEach(e => e.hidden = !c); };
+            g('kind').addEventListener('change', sync);
+            sync();
+            box.querySelector('[data-gd-year]').onchange = e => { year = String(e.target.value); void draw(); };
+            box.querySelector('[data-gd-add]').onclick = async () => {
+                const kind = g('kind').value;
+                const crop = String(g('crop').value || '').trim().slice(0, 50);
+                const date = String(g('date').value || new Date().toISOString().slice(0, 10));
+                if (!crop || (kind === 'COST' ? !(num('amount') > 0) : !(num('kg') > 0))) {
+                    toast(TL('gd.need'));
+                    return;
+                }
+                const { log: L } = await load();
+                L.push(kind === 'COST' ? { id: 'G' + Date.now().toString(36), kind, crop, amount: num('amount'), date } : { id: 'G' + Date.now().toString(36), kind: 'HARVEST', crop, kg: num('kg'), price: num('price'), date });
+                year = date.slice(0, 4);
+                try {
+                    await save(L.slice(-2000));
+                    if (kind === 'COST' && g('fin').checked)
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam, data: { kind: 'EXPENSE', date, amount: num('amount'), currency: 'CZK', category: 'HOBBY', counterparty: crop, note: TL('gd.noteFin') } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                    toast(TL('gd.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            };
+            box.querySelectorAll('[data-gd-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
+                return; const { log: L } = await load(); try {
+                await save(L.filter((x) => x.id !== b.dataset.gdDel));
             }
             catch (er) {
                 toast(String(er?.message || er));
@@ -2816,6 +2984,12 @@ var KXAPP;
     }
     catch { } try {
         kxMedSweep();
+    }
+    catch { } try {
+        kxGradeSweep();
+    }
+    catch { } try {
+        kxGardenSweep();
     }
     catch { } try {
         kxHubxHelpSweep();

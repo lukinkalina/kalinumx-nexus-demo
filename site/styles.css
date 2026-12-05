@@ -2359,3 +2359,7 @@ html[data-kx-scheme="light"] body :is(input,textarea)::placeholder{color:#9a958b
 html:not([data-kx-scheme="light"]) body :is(input,textarea)::placeholder{color:#7d786c;opacity:1}
 
 html body [data-meds] .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}html body [data-meds] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-meds] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-meds] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-meds] .kx-warn{color:#8f4f00}
+
+.kx-gr-tab{width:100%;margin:8px 0;font-size:13.5px}html body [data-grades] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-grades] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-grades] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-grades] .kx-warn{color:#8f4f00}
+
+html body [data-garden] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-garden] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-garden] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-garden] .kx-warn{color:#8f4f00}
