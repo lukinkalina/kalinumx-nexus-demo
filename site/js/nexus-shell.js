@@ -2766,25 +2766,25 @@ var KXAPP;
                 years.unshift(year);
             const cur = sum(log, year), prev = sum(log, String(+year - 1));
             box.innerHTML = `<summary>🌱 ${esc(TL('gd.title'))}</summary>
-          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gd.year'))}</span><select data-gdn-year>${years.map(y => `<option ${y === year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
+          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('gd.year'))}</span><select data-ghv-year>${years.map(y => `<option ${y === year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
             <div>🧺 ${esc(TL('gd.value'))}: <b>${kc(cur.val)}</b> · 💸 ${esc(TL('gd.cost'))}: <b>${kc(cur.cost)}</b> · ${cur.net >= 0 ? `<span class="kx-ok">✓ ${esc(TL('gd.net'))} ${kc(cur.net)}</span>` : `<span class="kx-warn">⚠ ${esc(TL('gd.loss'))} ${kc(-cur.net)}</span>`}${prev.n ? ` · ${esc(TL('gd.vsPrev'))} ${kc(prev.net)}` : ''}</div></div>
           ${Object.keys(cur.crops).length ? `<table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('gd.crop'))}</th><th>${esc(TL('gd.kg'))}</th><th>${esc(TL('gd.valueCol'))}</th><th>${esc(TL('gd.prevKg'))}</th></tr></thead><tbody>${Object.entries(cur.crops).sort((a, b) => b[1].val - a[1].val).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${nf(c.kg)} kg</td><td>${kc(c.val)}</td><td>${prev.crops[k] ? nf(prev.crops[k].kg) + ' kg' : '–'}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(TL('gd.none'))}</p>`}
           <div class="kx-pel-grid" data-keep-select>
-            <label class="kx-lf"><span>${esc(TL('gd.kind'))}</span><select data-gdn="kind"><option value="HARVEST">🧺 ${esc(TL('gd.harvest'))}</option><option value="COST">💸 ${esc(TL('gd.costOne'))}</option></select></label>
-            <label class="kx-lf"><span>${esc(TL('gd.what'))}</span><input type="text" list="kx-gd-crops" data-gdn="crop" placeholder="${esc(TL('gd.whatPh'))}"><datalist id="kx-gd-crops">${[...new Set(log.filter((x) => x.kind !== 'COST').map((x) => x.crop))].map(c => `<option value="${esc(String(c))}">`).join('')}</datalist></label>
-            <label class="kx-lf" data-gdn-h><span>${esc(TL('gd.kg'))}</span><input type="number" min="0" step="0.1" data-gdn="kg" placeholder="5"></label>
-            <label class="kx-lf" data-gdn-h><span>${esc(TL('gd.price'))}</span><input type="number" min="0" step="0.5" data-gdn="price" placeholder="45"></label>
-            <label class="kx-lf" data-gdn-c hidden><span>${esc(TL('gd.amount'))}</span><input type="number" min="0" step="1" data-gdn="amount" placeholder="250"></label>
-            <label class="kx-lf"><span>${esc(TL('gd.date'))}</span><input type="date" data-gdn="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
-          <div class="kx-pel-act"><label class="kx-chk" data-gdn-c hidden><input type="checkbox" data-gdn="fin" checked> ${esc(TL('gd.toFin'))}</label><button type="button" class="btn" data-gdn-add title="${esc(TL('gd.addHelp'))}">＋ ${esc(TL('gd.add'))}</button><small class="muted">${esc(TL('gd.hint'))}</small></div>
-          ${log.length ? `<div class="kx-en-meter">${log.slice(-5).reverse().map((x) => `<div class="kx-en-row"><span>${x.kind === 'COST' ? '💸 ' + esc(x.crop) + ' · <b>' + kc(+x.amount || 0) + '</b>' : '🧺 ' + esc(x.crop) + ' · <b>' + nf(+x.kg || 0) + ' kg</b> · ' + kc((+x.kg || 0) * (+x.price || 0))}</span><span class="muted">${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-gdn-del="${esc(x.id)}" title="${esc(TL('gd.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}`;
-            const g = (k) => box.querySelector(`[data-gdn="${k}"]`);
+            <label class="kx-lf"><span>${esc(TL('gd.kind'))}</span><select data-ghv="kind"><option value="HARVEST">🧺 ${esc(TL('gd.harvest'))}</option><option value="COST">💸 ${esc(TL('gd.costOne'))}</option></select></label>
+            <label class="kx-lf"><span>${esc(TL('gd.what'))}</span><input type="text" list="kx-gd-crops" data-ghv="crop" placeholder="${esc(TL('gd.whatPh'))}"><datalist id="kx-gd-crops">${[...new Set(log.filter((x) => x.kind !== 'COST').map((x) => x.crop))].map(c => `<option value="${esc(String(c))}">`).join('')}</datalist></label>
+            <label class="kx-lf" data-ghv-h><span>${esc(TL('gd.kg'))}</span><input type="number" min="0" step="0.1" data-ghv="kg" placeholder="5"></label>
+            <label class="kx-lf" data-ghv-h><span>${esc(TL('gd.price'))}</span><input type="number" min="0" step="0.5" data-ghv="price" placeholder="45"></label>
+            <label class="kx-lf" data-ghv-c hidden><span>${esc(TL('gd.amount'))}</span><input type="number" min="0" step="1" data-ghv="amount" placeholder="250"></label>
+            <label class="kx-lf"><span>${esc(TL('gd.date'))}</span><input type="date" data-ghv="date" value="${new Date().toISOString().slice(0, 10)}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk" data-ghv-c hidden><input type="checkbox" data-ghv="fin" checked> ${esc(TL('gd.toFin'))}</label><button type="button" class="btn" data-ghv-add title="${esc(TL('gd.addHelp'))}">＋ ${esc(TL('gd.add'))}</button><small class="muted">${esc(TL('gd.hint'))}</small></div>
+          ${log.length ? `<div class="kx-en-meter">${log.slice(-5).reverse().map((x) => `<div class="kx-en-row"><span>${x.kind === 'COST' ? '💸 ' + esc(x.crop) + ' · <b>' + kc(+x.amount || 0) + '</b>' : '🧺 ' + esc(x.crop) + ' · <b>' + nf(+x.kg || 0) + ' kg</b> · ' + kc((+x.kg || 0) * (+x.price || 0))}</span><span class="muted">${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))}</span><button type="button" class="btn ghost compact" data-ghv-del="${esc(x.id)}" title="${esc(TL('gd.delHelp'))}">🗑</button></div>`).join('')}</div>` : ''}`;
+            const g = (k) => box.querySelector(`[data-ghv="${k}"]`);
             const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
-            const sync = () => { const c = g('kind').value === 'COST'; box.querySelectorAll('[data-gdn-h]').forEach(e => e.hidden = c); box.querySelectorAll('[data-gdn-c]').forEach(e => e.hidden = !c); };
+            const sync = () => { const c = g('kind').value === 'COST'; box.querySelectorAll('[data-ghv-h]').forEach(e => e.hidden = c); box.querySelectorAll('[data-ghv-c]').forEach(e => e.hidden = !c); };
             g('kind').addEventListener('change', sync);
             sync();
-            box.querySelector('[data-gdn-year]').onchange = e => { year = String(e.target.value); void draw(); };
-            box.querySelector('[data-gdn-add]').onclick = async () => {
+            box.querySelector('[data-ghv-year]').onchange = e => { year = String(e.target.value); void draw(); };
+            box.querySelector('[data-ghv-add]').onclick = async () => {
                 const kind = g('kind').value;
                 const crop = String(g('crop').value || '').trim().slice(0, 50);
                 const date = String(g('date').value || new Date().toISOString().slice(0, 10));
@@ -2806,13 +2806,73 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-gdn-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
+            box.querySelectorAll('[data-ghv-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
                 return; const { log: L } = await load(); try {
-                await save(L.filter((x) => x.id !== b.dataset.gdnDel));
+                await save(L.filter((x) => x.id !== b.dataset.ghvDel));
             }
             catch (er) {
                 toast(String(er?.message || er));
             } void draw(); });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): SUBSCRIPTIONS – price + period per subscription (stored next to the record, same spaces), monthly / yearly costs per area, “paid” → Finance (company = software) */
+    function kxSubsSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.SUBSCRIPTIONS')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-subcost]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.subcost = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' K\u010d';
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SUBSCRIPTIONS' });
+        const PER = { M: 1, Q: 3, Y: 12 };
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const subs = all.filter((r) => r.type === 'SUBSCRIPTIONS.SUBSCRIPTION' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = await Promise.all(subs.map(async (r) => { const p = await runtime.entities.get('SUBS.PRICE.' + r.id).catch(() => null); const price = +(p?.data?.price || 0), per = String(p?.data?.period || 'M'); return { r, p, price, per, month: price / (PER[per] || 1), area: areaOf(r) }; }));
+            rows.sort((a, b) => b.month - a.month);
+            const tot = (k) => rows.filter(x => x.area === k).reduce((s, x) => s + x.month, 0);
+            const AR = [['R', '👪 ' + TL('snap.family')], ['F', '🏢 ' + TL('snap.company')], ['M', '👤 ' + TL('snap.mine')]];
+            box.innerHTML = `<summary>💳 ${esc(TL('sub.title'))}</summary>${subs.length ? `
+          <div class="kx-cmp-out"><div>${AR.filter(([k]) => rows.some(x => x.area === k)).map(([k, l]) => `${esc(l)}: <b>${kc(tot(k))}</b>/${esc(TL('sub.month'))} (${kc(tot(k) * 12)}/${esc(TL('sub.year'))})`).join(' · ')}</div>${rows.some(x => !x.price) ? `<small class="muted">${esc(TL('sub.fill'))}</small>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('sub.name'))}</th><th>${esc(TL('sub.price'))}</th><th>${esc(TL('sub.period'))}</th><th>${esc(TL('sub.perMonth'))}</th><th></th></tr></thead><tbody>${rows.map(x => `<tr data-sbc-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} ${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</td><td><input type="number" min="0" step="1" data-sbc-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('sub.price'))}"></td><td><select data-sbc-per aria-label="${esc(TL('sub.period'))}">${['M', 'Q', 'Y'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('sub.per.' + k))}</option>`).join('')}</select></td><td><b>${x.price ? kc(x.month) : '–'}</b></td><td><button type="button" class="btn ghost compact" data-sbc-paid ${x.price ? '' : 'disabled'} title="${esc(TL('sub.paidHelp'))}">💳 ${esc(TL('sub.paid'))}</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(TL('sub.none'))}</p>`}`;
+            box.querySelectorAll('[data-sbc-row]').forEach(tr => {
+                const id = String(tr.dataset.sbcRow);
+                const x = rows.find(y => y.r.id === id);
+                const pi = tr.querySelector('[data-sbc-price]'), ps = tr.querySelector('[data-sbc-per]');
+                const store = async () => { const price = Math.max(0, parseFloat(String(pi.value).replace(',', '.')) || 0); const cur = await runtime.entities.get('SUBS.PRICE.' + id).catch(() => null); try {
+                    await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, price, period: ps.value } } : { id: 'SUBS.PRICE.' + id, type: 'SUBS.PRICE', ownerApp: 'APP.KX.SUBSCRIPTIONS', schema: 'KX.SUBS.PRICE/1', spaceIds: x.r.spaceIds || [], data: { subId: id, price, period: ps.value } }, SC());
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); };
+                pi.onchange = () => void store();
+                ps.onchange = () => void store();
+                tr.querySelector('[data-sbc-paid]').onclick = async () => {
+                    if (!x.price)
+                        return;
+                    try {
+                        const sp = x.r.spaceIds || [];
+                        const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                        const all2 = await runtime.memberships.listSpaces();
+                        const target = x.area === 'F' ? (sp[kk.findIndex((k) => k === 'COMPANY')] || all2.find((s) => s.kind === 'COMPANY')?.id) : x.area === 'M' ? sp[kk.indexOf('PERSONAL')] : (sp[kk.indexOf('FAMILY')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount: x.price, currency: 'CZK', category: x.area === 'F' ? 'SOFTWARE' : 'SUBSCRIPTIONS', counterparty: String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''), note: `${TL('sub.noteFin')} (${TL('sub.per.' + x.per)})` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                        toast(TL('sub.paidDone'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    }
+                };
+            });
         };
         void draw();
     }
@@ -3001,6 +3061,9 @@ var KXAPP;
     }
     catch { } try {
         kxGardenSweep();
+    }
+    catch { } try {
+        kxSubsSweep();
     }
     catch { } try {
         kxHubxHelpSweep();

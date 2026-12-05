@@ -2365,3 +2365,6 @@ html body [data-meds] .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en
 html body [data-garden] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-garden] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-garden] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-garden] .kx-warn{color:#8f4f00}
 
 .kx-snap-menu{position:absolute;z-index:9000;display:grid;gap:6px;min-width:240px;padding:12px;border-radius:12px;background:var(--surface,#14171b);border:1px solid color-mix(in srgb,var(--accent,#c9a76b) 50%,transparent);box-shadow:0 12px 30px rgba(0,0,0,.35)}html[data-kx-scheme="light"] .kx-snap-menu{background:#fff;box-shadow:0 10px 26px rgba(40,40,52,.18)}
+.kx-snap-menu .btn{font-size:13.5px !important;padding:8px 12px !important;min-height:36px;justify-content:flex-start;text-align:left}.kx-snap-menu b{font-size:14px}.kx-snap-menu small{font-size:12px}
+
+[data-subcost] input[data-sbc-price]{width:100px}[data-subcost] select[data-sbc-per]{min-width:110px}
