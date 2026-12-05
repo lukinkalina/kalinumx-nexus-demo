@@ -4461,11 +4461,12 @@ var KXAPP;
             const spaces = await runtime.memberships.listSpaces();
             const sp = String(opts?.defaultSpaceId || spaces.find((s) => s.kind === 'FAMILY')?.id || spaces[0]?.id || '');
             const open = rows.filter(r => !r.checked), done = rows.filter(r => r.checked);
-            const li = (r) => `<li class="kx-shop-row${r.checked ? ' done' : ''}"><label><input type="checkbox" data-shop-check="${esc(r.id)}" data-shop-rev="${esc(String(r.revision))}" ${r.checked ? 'checked' : ''}> <span>${esc(String(r.title || '').replace(/^DEMO\s*·\s*/, ''))}</span></label>${r.dueAt ? `<small>${esc(new Date(r.dueAt).toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ'))}</small>` : ''}</li>`;
+            const li = (r) => `<li class="kx-shop-row${r.checked ? ' done' : ''}"><label><input type="checkbox" data-shop-check="${esc(r.id)}" data-shop-rev="${esc(String(r.revision))}" ${r.checked ? 'checked' : ''}> <span>${esc(String(r.title || '').replace(/^DEMO\s*·\s*/, ''))}</span></label>${r.dueAt ? `<small>${esc(new Date(r.dueAt).toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ'))}</small>` : ''}${r.checked ? `<button type="button" class="btn ghost compact" data-shop-again="${esc(String(r.title || '').replace(/^DEMO\s*·\s*/, ''))}" title="${esc(TL('food.againHelp'))}">↻ ${esc(TL('food.again'))}</button>` : ''}</li>`;
             host.innerHTML = `<section class="kx-shop"><div class="kx-shop-add"><input data-shop-new placeholder="${esc(TL('food.addPh'))}" maxlength="120"><button type="button" class="btn" data-shop-add>＋ ${esc(TL('food.add'))}</button></div>
         <p class="muted">${esc(TL('food.shopHint'))}</p>
         ${open.length ? `<ul class="kx-shop-list">${open.map(li).join('')}</ul>` : `<p class="muted">${esc(TL('food.empty'))}</p>`}
-        ${done.length ? `<button type="button" class="btn ghost compact" data-shop-toggle>${FOOD_ST.showDone ? '▾' : '▸'} ${esc(TL('food.bought'))} (${done.length})</button>${FOOD_ST.showDone ? `<ul class="kx-shop-list">${done.map(li).join('')}</ul>` : ''}` : ''}</section>`;
+        ${done.length ? `<button type="button" class="btn ghost compact" data-shop-toggle>${FOOD_ST.showDone ? '▾' : '▸'} ${esc(TL('food.bought'))} (${done.length})</button>${FOOD_ST.showDone ? `<ul class="kx-shop-list">${done.map(li).join('')}</ul>` : ''}` : ''}</section>
+         <details class="kx-pellets" data-shop-fin><summary>🧾 ${esc(TL('food.finTitle'))}</summary><div class="kx-pel-grid"><label class="kx-lf"><span>${esc(TL('food.store'))}</span><input type="text" data-sf="store" placeholder="${esc(TL('food.storePh'))}"></label><label class="kx-lf"><span>${esc(TL('food.amount'))}</span><input type="number" step="0.01" min="0" data-sf="amount" placeholder="0"></label><label class="kx-lf"><span>${esc(TL('food.date'))}</span><input type="date" data-sf="date" value="${new Date().toISOString().slice(0, 10)}"></label></div><div class="kx-pel-act"><button type="button" class="btn" data-sf-save title="${esc(TL('food.finHelp'))}">💳 ${esc(TL('food.finSave'))}</button><small class="muted">${esc(TL('food.finNote'))}</small></div></details>`;
             const add = async () => { const i = host.querySelector('[data-shop-new]'); const v = i.value.trim(); if (!v)
                 return; try {
                 await br.addShoppingItem({ title: v, spaceIds: [sp] }, ctx);
@@ -4488,6 +4489,33 @@ var KXAPP;
             const tg = host.querySelector('[data-shop-toggle]');
             if (tg)
                 tg.onclick = () => { FOOD_ST.showDone = !FOOD_ST.showDone; void KXFoodHub.mountHub(root, core, opts); };
+            host.querySelectorAll('[data-shop-again]').forEach(b => b.onclick = async () => { try {
+                await br.addShoppingItem({ title: String(b.dataset.shopAgain || ''), spaceIds: [sp] }, ctx);
+                toast(TL('food.added'));
+            }
+            catch (e) {
+                toast(String(e?.message || e));
+            } void KXFoodHub.mountHub(root, core, opts); });
+            const sv = host.querySelector('[data-sf-save]');
+            if (sv)
+                sv.onclick = async () => {
+                    const g = (k) => host.querySelector(`[data-sf="${k}"]`);
+                    const amount = parseFloat(String(g('amount').value).replace(',', '.'));
+                    if (!(amount > 0)) {
+                        toast(TL('food.needAmount'));
+                        return;
+                    }
+                    const items = done.slice(0, 12).map((r) => String(r.title || '').replace(/^DEMO\s*·\s*/, '')).filter(Boolean);
+                    try {
+                        const fam = spaces.find((s) => s.kind === 'FAMILY') || spaces.find((s) => s.kind === 'PERSONAL' && s.ownerUserId === CURRENT_USER_ID);
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: fam.id, data: { kind: 'EXPENSE', date: String(g('date').value || new Date().toISOString().slice(0, 10)), amount: Math.round(amount * 100) / 100, currency: 'CZK', category: 'FOOD', counterparty: String(g('store').value || TL('food.shop')).slice(0, 80), note: (items.length ? TL('food.noteItems') + ' ' + items.join(', ') : TL('food.shop')).slice(0, 240) } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                        toast(TL('food.finDone').replace('{a}', amount.toLocaleString('cs-CZ') + ' Kč'));
+                        g('amount').value = '';
+                    }
+                    catch (e) {
+                        toast(String(e?.message || e));
+                    }
+                };
         } });
     /* N2.6b+ (user: tables must read naturally): numbers with thousand separators, dates in the app language – the stored value stays raw */
     function kxtLoc() { return String(document.documentElement.lang || 'cs').startsWith('en') ? 'en-GB' : 'cs-CZ'; }
