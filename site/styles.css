@@ -2372,3 +2372,12 @@ html body [data-garden] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-gar
 html body [data-hcost] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-hcost] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-hcost] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-hcost] .kx-warn{color:#8f4f00}html body :is([data-hcost],[data-subcost],[data-grades],[data-garden]) .kx-en-bar i{background:linear-gradient(180deg,var(--kx-en-el),var(--kx-en-pel)) !important}
 
 [data-wcover] input[data-wcv-price]{width:100px}html body :is([data-wcover],[data-aval]) .kx-ok{color:#5aa9ff;font-weight:700}html body :is([data-wcover],[data-aval]) .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body :is([data-wcover],[data-aval]) .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body :is([data-wcover],[data-aval]) .kx-warn{color:#8f4f00}
+
+/* N2.6b+ phone: wide tables of the hub panels scroll sideways instead of overflowing the window */
+@media (max-width:760px){
+  :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table :is(td,th){white-space:nowrap}
+  :is([data-subcost],[data-wcover]) table td:first-child{white-space:normal;min-width:110px}
+}
+html[data-kx-scheme="light"] body :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table :is(tr,td){background:#ffffff !important}
+html[data-kx-scheme="light"] body :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table th{background:#f3f4f6 !important}

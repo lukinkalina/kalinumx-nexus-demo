@@ -2843,7 +2843,7 @@ var KXAPP;
             const tot = (k) => rows.filter(x => x.area === k).reduce((s, x) => s + x.month, 0);
             const AR = [['R', '👪 ' + TL('snap.family')], ['F', '🏢 ' + TL('snap.company')], ['M', '👤 ' + TL('snap.mine')]];
             box.innerHTML = `<summary>💳 ${esc(TL('sub.title'))}</summary>${subs.length ? `
-          <div class="kx-cmp-out"><div>${AR.filter(([k]) => rows.some(x => x.area === k)).map(([k, l]) => `${esc(l)}: <b>${kc(tot(k))}</b>/${esc(TL('sub.month'))} (${kc(tot(k) * 12)}/${esc(TL('sub.year'))})`).join(' · ')}</div>${rows.some(x => !x.price) ? `<small class="muted">${esc(TL('sub.fill'))}</small>` : ''}</div>
+          <div class="kx-cmp-out">${rows.some(x => x.price) ? `<div>${AR.filter(([k]) => tot(k) > 0).map(([k, l]) => `${esc(l)}: <b>${kc(tot(k))}</b>/${esc(TL('sub.month'))} (${kc(tot(k) * 12)}/${esc(TL('sub.year'))})`).join(' · ')}</div>` : ''}${rows.some(x => !x.price) ? `<small class="muted">${esc(TL('sub.fill'))}</small>` : ''}</div>
           <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('sub.name'))}</th><th>${esc(TL('sub.price'))}</th><th>${esc(TL('sub.period'))}</th><th>${esc(TL('sub.perMonth'))}</th><th></th></tr></thead><tbody>${rows.map(x => `<tr data-sbc-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} ${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</td><td><input type="number" min="0" step="1" data-sbc-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('sub.price'))}"></td><td><select data-sbc-per aria-label="${esc(TL('sub.period'))}">${['M', 'Q', 'Y'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('sub.per.' + k))}</option>`).join('')}</select></td><td><b>${x.price ? kc(x.month) : '–'}</b></td><td><button type="button" class="btn ghost compact" data-sbc-paid ${x.price ? '' : 'disabled'} title="${esc(TL('sub.paidHelp'))}">💳 ${esc(TL('sub.paid'))}</button></td></tr>`).join('')}</tbody></table>` : `<p class="muted">${esc(TL('sub.none'))}</p>`}`;
             box.querySelectorAll('[data-sbc-row]').forEach(tr => {
                 const id = String(tr.dataset.sbcRow);
@@ -2970,7 +2970,7 @@ var KXAPP;
             const inW = rows.filter(x => x.days !== null && x.days >= 0);
             const soon = inW.filter(x => x.days < 60);
             const val = inW.reduce((s, x) => s + x.price, 0);
-            box.innerHTML = `<summary>🛡 ${esc(TL('wc.title'))}</summary>${rows.length ? `<div class="kx-cmp-out"><div>✓ ${esc(TL('wc.inW'))}: <b>${inW.length}</b> · ${esc(TL('wc.value'))}: <b>${kc(val)}</b>${soon.length ? ` · <span class="kx-warn">⚠ ${esc(TL('wc.soon').replace('{n}', String(soon.length)))}</span>` : ''}</div>${rows.some(x => x.days === null) ? `<small class="muted">${esc(TL('wc.noEnd'))}</small>` : ''}</div>
+            box.innerHTML = `<summary>🛡 ${esc(TL('wc.title'))}</summary>${rows.length ? `<div class="kx-cmp-out"><div>✓ ${esc(TL('wc.inW'))}: <b>${inW.length}</b>${val ? ` · ${esc(TL('wc.value'))}: <b>${kc(val)}</b>` : ''}${soon.length ? ` · <span class="kx-warn">⚠ ${esc(TL('wc.soon').replace('{n}', String(soon.length)))}</span>` : ''}</div>${rows.some(x => x.days === null) ? `<small class="muted">${esc(TL('wc.noEnd'))}</small>` : ''}</div>
           <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('wc.product'))}</th><th>${esc(TL('wc.bought'))}</th><th>${esc(TL('wc.end'))}</th><th>${esc(TL('wc.left'))}</th><th>${esc(TL('wc.price'))}</th></tr></thead><tbody>${rows.map(x => `<tr data-wcv-row="${esc(x.r.id)}"><td><b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.seller ? `<br><small class="muted">${esc(x.r.data.seller)}</small>` : ''}</td><td>${x.r.data?.purchaseDate ? esc(new Date(String(x.r.data.purchaseDate).slice(0, 10) + 'T12:00:00').toLocaleDateString('cs-CZ')) : '–'}</td><td>${x.end ? esc(new Date(x.end).toLocaleDateString('cs-CZ')) : '–'}</td><td>${x.days === null ? `<span class="muted">${esc(TL('wc.unknown'))}</span>` : x.days < 0 ? `<span class="muted">${esc(TL('wc.over'))}</span>` : x.days < 60 ? `<span class="kx-warn">⚠ ${esc(String(x.days))} ${esc(kxDaysWord(x.days))}</span>` : `<span class="kx-ok">✓ ${esc(String(x.days))} ${esc(kxDaysWord(x.days))}</span>`}</td><td><input type="number" min="0" step="1" data-wcv-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('wc.price'))}"></td></tr>`).join('')}</tbody></table><small class="muted">${esc(TL('wc.note'))}</small>` : `<p class="muted">${esc(TL('wc.none'))}</p>`}`;
             box.querySelectorAll('[data-wcv-row]').forEach(tr => {
                 const id = String(tr.dataset.wcvRow);
@@ -3178,93 +3178,100 @@ var KXAPP;
                 r.setAttribute('title', name);
         });
     }
-    new MutationObserver(() => { try {
-        if (document.querySelector('.sidebar .kx-tree-hub:not([data-tree-tab]):not([data-ag-ti])'))
-            agTreeIcons();
+    /* N2.6b+ perf: the ~40 sweeps (one of them forces a layout) ran on EVERY mutation batch – while My day assembles that was hundreds of runs; now coalesced to at most one run per frame (timer fallback when frames are throttled) */
+    {
+        let __kxSwTok = 0;
+        const __kxSwRun = (tok) => { if (tok !== __kxSwTok)
+            return; __kxSwTok = 0; try {
+            if (document.querySelector('.sidebar .kx-tree-hub:not([data-tree-tab]):not([data-ag-ti])'))
+                agTreeIcons();
+        }
+        catch { } try {
+            kxGoldSweep();
+        }
+        catch { } try {
+            kxFrequentSweep();
+        }
+        catch { } try {
+            kxSearchSweep();
+        }
+        catch { } try {
+            kxHubMoreSweep();
+        }
+        catch { } try {
+            kxPelletSweep();
+        }
+        catch { } try {
+            kxEnergySweep();
+        }
+        catch { } try {
+            kxFuelSweep();
+        }
+        catch { } try {
+            kxPetSweep();
+        }
+        catch { } try {
+            kxMedSweep();
+        }
+        catch { } try {
+            kxGradeSweep();
+        }
+        catch { } try {
+            kxGardenSweep();
+        }
+        catch { } try {
+            kxSubsSweep();
+        }
+        catch { } try {
+            kxHomeCostSweep();
+        }
+        catch { } try {
+            kxWarrantySweep();
+        }
+        catch { } try {
+            kxAssetSweep();
+        }
+        catch { } try {
+            kxHubxHelpSweep();
+        }
+        catch { } try {
+            kxCalHelpSweep();
+        }
+        catch { } try {
+            kxFieldLabelSweep();
+        }
+        catch { } try {
+            kxAreaLinkSweep();
+        }
+        catch { } try {
+            agFlashSweep();
+        }
+        catch { } try {
+            kxEnSubSweep();
+        }
+        catch { } try {
+            kxTableToolsSweep();
+        }
+        catch { } try {
+            kxCalSensSweep();
+        }
+        catch { } try {
+            kxTopHeight();
+        }
+        catch { } try {
+            kxHomeBar();
+            kxHomeSweep();
+        }
+        catch { } try {
+            kxCatRenameSweep();
+        }
+        catch { } try {
+            kxAppsEmptyFavSweep();
+        }
+        catch { } };
+        new MutationObserver(() => { if (__kxSwTok)
+            return; const tok = __kxSwTok = Date.now() + Math.random(); requestAnimationFrame(() => __kxSwRun(tok)); setTimeout(() => __kxSwRun(tok), 60); }).observe(document.documentElement, { childList: true, subtree: true });
     }
-    catch { } try {
-        kxGoldSweep();
-    }
-    catch { } try {
-        kxFrequentSweep();
-    }
-    catch { } try {
-        kxSearchSweep();
-    }
-    catch { } try {
-        kxHubMoreSweep();
-    }
-    catch { } try {
-        kxPelletSweep();
-    }
-    catch { } try {
-        kxEnergySweep();
-    }
-    catch { } try {
-        kxFuelSweep();
-    }
-    catch { } try {
-        kxPetSweep();
-    }
-    catch { } try {
-        kxMedSweep();
-    }
-    catch { } try {
-        kxGradeSweep();
-    }
-    catch { } try {
-        kxGardenSweep();
-    }
-    catch { } try {
-        kxSubsSweep();
-    }
-    catch { } try {
-        kxHomeCostSweep();
-    }
-    catch { } try {
-        kxWarrantySweep();
-    }
-    catch { } try {
-        kxAssetSweep();
-    }
-    catch { } try {
-        kxHubxHelpSweep();
-    }
-    catch { } try {
-        kxCalHelpSweep();
-    }
-    catch { } try {
-        kxFieldLabelSweep();
-    }
-    catch { } try {
-        kxAreaLinkSweep();
-    }
-    catch { } try {
-        agFlashSweep();
-    }
-    catch { } try {
-        kxEnSubSweep();
-    }
-    catch { } try {
-        kxTableToolsSweep();
-    }
-    catch { } try {
-        kxCalSensSweep();
-    }
-    catch { } try {
-        kxTopHeight();
-    }
-    catch { } try {
-        kxHomeBar();
-        kxHomeSweep();
-    }
-    catch { } try {
-        kxCatRenameSweep();
-    }
-    catch { } try {
-        kxAppsEmptyFavSweep();
-    }
-    catch { } }).observe(document.documentElement, { childList: true, subtree: true });
     /* N2.6b: the open language list is moved to <body> (above every window), positioned under its button; it goes back when closed */
     new MutationObserver(muts => {
         for (const mu of muts) {
@@ -3817,8 +3824,10 @@ var KXAPP;
     async function calendarCreateModal(prefill) {
         /* N2.6b+: the reused window must not keep the previous form while data load (a stale, already “created” form was filled / closed without a draft) */ {
             const m0 = el('#modal');
-            if (m0 && !m0.classList.contains('open') && m0.querySelector('#calendarCreateTitle'))
+            if (m0 && m0.querySelector('#calendarCreateTitle')) {
                 m0.innerHTML = '';
+                m0.classList.remove('open');
+            }
         }
         const spaces = await runtime.memberships.listSpaces(), editable = [];
         const weight = r => ({ READ: 10, EDIT: 20, MANAGE: 30 }[r] || 0);
@@ -5486,6 +5495,7 @@ var KXAPP;
             tg = document.createElement('button');
             tg.type = 'button';
             tg.className = 'kx-md-more-toggle';
+            tg.title = TL('md.moreHelp');
             c.insertBefore(tg, first);
             tg.onclick = () => { const o = !c.classList.contains('kx-md-more-open'); try {
                 localStorage.setItem('kx.md.more', o ? '1' : '0');
