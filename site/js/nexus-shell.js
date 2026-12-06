@@ -1004,7 +1004,10 @@ var KXAPP;
             }
             const lbl = (k) => k === day0 ? TL('agd.t.today') : k === day0 + D ? TL('agd.tomorrow') : new Date(k).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric' });
             const agKinds = await kxSpaceKinds();
-            pl.innerHTML = rows.length ? [...by.entries()].slice(0, 6).map(([k, arr]) => `<div class="ag-pday"><div class="ag-pdate"><b>${esc(lbl(k))}</b><small>${new Date(k).toLocaleDateString('cs-CZ')}</small><em>● ${arr.length} ${esc(kxItemsWord(arr.length))}</em></div><div class="ag-prows">${arr.map((x) => { const kd = kindOf(x); const a = amt(x); return `<div class="ag-prow"><span>${kd === 'pay' ? '💳' : kd === 'task' ? '☑' : '📅'}</span><b>${kxAreaBadge(x.spaceIds || (x.spaceId ? [x.spaceId] : []), agKinds)}${esc(String(x.title || '').replace(/\s*[–-]\s*\d[\d\s\u00a0]*\s*K\u010d\s*$/, ''))}</b><i class="ag-tag ${kd === 'pay' ? 'violet' : kd === 'task' ? 'blue' : 'teal'}">${esc(TL('agd.k2.' + kd))}</i><em>${a ? esc(fmt(a)) : '–'}</em>${x.kind === 'CALENDAR_EVENT' ? `<button type="button" class="ag-done ag-tmenu" data-ag-emenu data-ag-eid="${esc(String(x.id || ''))}" data-ag-eat="${esc(String(x.at || ''))}" title="${esc(TL('eq.more'))}">⋯</button>` : x.kind === 'PLANNED_PAY' ? `${x.movedFrom ? `<small class="ag-moved">↪ ${esc(TL('pq.movedFrom'))} ${esc(new Date(x.movedFrom + 'T12:00:00').toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ'))}</small>` : ''}<button type="button" class="ag-done ag-pmenu" data-ag-pmenu data-ag-pid="${esc(x.plannedId)}" data-ag-date="${esc(x.date)}" data-ag-amt="${esc(String(x.amount))}" data-ag-name="${esc(String(x.title || ''))}" data-ag-sp="${esc(x.spaceId)}">${esc(TL('pq.btn'))} ▾</button>` : x.kind === 'TASK' ? `<button type="button" class="ag-done ag-tmenu" data-ag-tmenu data-ag-tid="${esc(String(x.id || x.entityId || ''))}" title="${esc(TL('tq.more'))}">⋯</button><button type="button" class="ag-done" data-ag-done="${esc(String(x.id || x.entityId || ''))}">✓ ${esc(TL(kd === 'pay' ? 'agd.paid' : 'agd.done'))}</button>` : '<span></span>'}</div>`; }).join('')}</div></div>`).join('') : `<small class="ag-empty">${esc(TL('agd.empty'))}</small>`;
+            const SEL = agSelState();
+            const selKey = (x) => x.kind === 'PLANNED_PAY' ? ['P', x.plannedId, x.date, x.amount, x.spaceId, encodeURIComponent(String(x.title || ''))].join('|') : x.kind === 'TASK' ? 'T|' + String(x.id || x.entityId || '') : '';
+            const selCell = (icon, k) => SEL.on && k ? `<input type="checkbox" class="ag-selbox" data-ag-sel="${esc(k)}" ${SEL.set.has(k) ? 'checked' : ''} aria-label="${esc(TL('sel.one'))}" title="${esc(TL('sel.one'))}">` : icon;
+            pl.innerHTML = rows.length ? [...by.entries()].slice(0, 6).map(([k, arr]) => `<div class="ag-pday"><div class="ag-pdate"><b>${esc(lbl(k))}</b><small>${new Date(k).toLocaleDateString('cs-CZ')}</small><em>● ${arr.length} ${esc(kxItemsWord(arr.length))}</em></div><div class="ag-prows">${arr.map((x) => { const kd = kindOf(x); const a = amt(x); return `<div class="ag-prow"><span>${selCell(kd === 'pay' ? '💳' : kd === 'task' ? '☑' : '📅', selKey(x))}</span><b>${kxAreaBadge(x.spaceIds || (x.spaceId ? [x.spaceId] : []), agKinds)}${esc(String(x.title || '').replace(/\s*[–-]\s*\d[\d\s\u00a0]*\s*K\u010d\s*$/, ''))}</b><i class="ag-tag ${kd === 'pay' ? 'violet' : kd === 'task' ? 'blue' : 'teal'}">${esc(TL('agd.k2.' + kd))}</i><em>${a ? esc(fmt(a)) : '–'}</em>${x.kind === 'CALENDAR_EVENT' ? `<button type="button" class="ag-done ag-tmenu" data-ag-emenu data-ag-eid="${esc(String(x.id || ''))}" data-ag-eat="${esc(String(x.at || ''))}" title="${esc(TL('eq.more'))}">⋯</button>` : x.kind === 'PLANNED_PAY' ? `${x.movedFrom ? `<small class="ag-moved">↪ ${esc(TL('pq.movedFrom'))} ${esc(new Date(x.movedFrom + 'T12:00:00').toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ'))}</small>` : ''}<button type="button" class="ag-done ag-pmenu" data-ag-pmenu data-ag-pid="${esc(x.plannedId)}" data-ag-date="${esc(x.date)}" data-ag-amt="${esc(String(x.amount))}" data-ag-name="${esc(String(x.title || ''))}" data-ag-sp="${esc(x.spaceId)}">${esc(TL('pq.btn'))} ▾</button>` : x.kind === 'TASK' ? `<button type="button" class="ag-done ag-tmenu" data-ag-tmenu data-ag-tid="${esc(String(x.id || x.entityId || ''))}" title="${esc(TL('tq.more'))}">⋯</button><button type="button" class="ag-done" data-ag-done="${esc(String(x.id || x.entityId || ''))}">✓ ${esc(TL(kd === 'pay' ? 'agd.paid' : 'agd.done'))}</button>` : '<span></span>'}</div>`; }).join('')}</div></div>`).join('') : `<small class="ag-empty">${esc(TL('agd.empty'))}</small>`;
             {
                 const ch = agChanges();
                 if (ch.length) {
@@ -1012,14 +1015,14 @@ var KXAPP;
                     cb.className = 'ag-recent-done ag-recent-ch';
                     const dd = (x) => x ? new Date(x + 'T12:00:00').toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ') : '';
                     const what = (x) => x.k === 'PAID' ? `✓ ${TL('chg.paid')}` : x.k === 'MOVE' || x.k === 'TASK_MOVE' ? `→ ${TL('chg.moved').replace('{a}', dd(x.from)).replace('{b}', dd(x.to))}` : x.k === 'SKIP' ? `✕ ${TL('chg.skipped').replace('{a}', dd(x.from))}` : x.k === 'PAUSE' ? `⏸ ${TL('chg.paused').replace('{a}', dd(x.from))}` : `⛔ ${TL('chg.stopped').replace('{a}', dd(x.from))}`;
-                    cb.innerHTML = `<div class="ag-done-sep"><span>↻ ${esc(TL('chg.title'))}</span></div>${ch.map((x) => `<div class="ag-prow ag-prow-done ag-prow-ch"><span>${x.k === 'TASK_MOVE' ? '☑' : '💳'}</span><b>${esc(String(x.title || '').replace(/^DEMO\s*·\s*/, 'DEMO · '))}</b><i class="ag-tag violet">${esc(what(x))}</i><em>${x.amount ? esc(fmt(Number(x.amount))) : '–'}</em><small class="ag-done-when">${esc(new Date(Number(x.at)).toLocaleString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></div>`).join('')}`;
+                    cb.innerHTML = `<div class="ag-done-sep"><span>↻ ${esc(TL('chg.title'))}</span></div>${ch.map((x) => `<div class="ag-prow ag-prow-done ag-prow-ch"><span>${selCell(x.k === 'TASK_MOVE' ? '☑' : '💳', agUndoable(x) ? 'C|' + String(x.at) : '')}</span><b>${esc(String(x.title || '').replace(/^DEMO\s*·\s*/, 'DEMO · '))}</b><i class="ag-tag violet">${esc(what(x))}</i><em>${x.amount ? esc(fmt(Number(x.amount))) : '–'}</em>${agUndoable(x) ? `<button type="button" class="ag-done ag-tmenu ag-undo" data-ag-undo-ch="${esc(String(x.at))}" title="${esc(TL('undo.help'))}">↶</button>` : '<span></span>'}<small class="ag-done-when">${esc(new Date(Number(x.at)).toLocaleString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></div>`).join('')}`;
                     pl.appendChild(cb);
                 }
             }
             if (recentDone.length) {
                 const box = document.createElement('div');
                 box.className = 'ag-recent-done';
-                box.innerHTML = `<div class="ag-done-sep"><span>✓ ${esc(TL('agd.recentDone'))}</span></div>${recentDone.map((x) => { const kd = kindOf(x); const a = amt(x); return `<div class="ag-prow ag-prow-done"><span>${kd === 'pay' ? '💳' : '☑'}</span><b>${esc(String(x.title || '').replace(/\s*[–-]\s*\d[\d\s\u00a0]*\s*K\u010d\s*$/, ''))}</b><i class="ag-tag ${kd === 'pay' ? 'violet' : 'blue'}">${esc(TL('agd.k2.' + kd))}</i><em>${a ? esc(fmt(a)) : '–'}</em><small class="ag-done-when">${esc(new Date(doneAt(x)).toLocaleString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></div>`; }).join('')}`;
+                box.innerHTML = `<div class="ag-done-sep"><span>✓ ${esc(TL('agd.recentDone'))}</span></div>${recentDone.map((x) => { const kd = kindOf(x); const a = amt(x); const did = String(x.id || x.entityId || ''); return `<div class="ag-prow ag-prow-done"><span>${selCell(kd === 'pay' ? '💳' : '☑', did ? 'D|' + did : '')}</span><b>${esc(String(x.title || '').replace(/\s*[–-]\s*\d[\d\s\u00a0]*\s*K\u010d\s*$/, ''))}</b><i class="ag-tag ${kd === 'pay' ? 'violet' : 'blue'}">${esc(TL('agd.k2.' + kd))}</i><em>${a ? esc(fmt(a)) : '–'}</em>${did ? `<button type="button" class="ag-done ag-tmenu ag-undo" data-ag-undo-task="${esc(did)}" title="${esc(TL('undo.help'))}">↶</button>` : '<span></span>'}<small class="ag-done-when">${esc(new Date(doneAt(x)).toLocaleString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</small></div>`; }).join('')}`;
                 pl.appendChild(box);
             }
             pl.querySelectorAll('[data-ag-done]').forEach(b => b.onclick = async (e) => { e.stopPropagation(); const id = String(b.dataset.agDone || ''); if (!id)
@@ -1031,6 +1034,10 @@ var KXAPP;
             catch (err) {
                 toast(String(err?.message || err).slice(0, 120));
             } });
+            try {
+                agSelBind(pl);
+            }
+            catch { }
         }
         /* grafy: příjmy / výdaje za 31 dní po 3 dnech */
         try {
@@ -5278,6 +5285,157 @@ var KXAPP;
         return; f.done = true; row.classList.add('ag-flash'); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => row.classList.remove('ag-flash'), 4500); }
     async function agAskMoveDate(fromIso) { const base = new Date(fromIso + 'T12:00:00'); const add = (d, m = 0) => { const x = new Date(base); x.setDate(x.getDate() + d); x.setMonth(x.getMonth() + m); return x.toISOString().slice(0, 10); }; const v = await kxForm(TL('mv.title'), [{ k: 'when', label: TL('mv.when'), type: 'select', value: 'm1', options: [['d1', TL('mv.d1') + ' · ' + new Date(add(1) + 'T12:00:00').toLocaleDateString('cs-CZ')], ['d7', TL('mv.d7') + ' · ' + new Date(add(7) + 'T12:00:00').toLocaleDateString('cs-CZ')], ['m1', TL('mv.m1') + ' · ' + new Date(add(0, 1) + 'T12:00:00').toLocaleDateString('cs-CZ')], ['own', TL('mv.own')]] }, { k: 'date', label: TL('mv.date'), type: 'date', value: add(0, 1) }]); if (!v)
         return null; return v.when === 'd1' ? add(1) : v.when === 'd7' ? add(7) : v.when === 'm1' ? add(0, 1) : String(v.date || '') || null; }
+    /* N2.6b+ (user: "u zaplatit / naposledy hotové musí jít i vrátit nebo změnit stav" + "vybrat i více možností"): undo / change state of done tasks and plan changes, and multi-select with bulk actions on My day */
+    function agSelState() { const g = globalThis; return g.__kxAgSel || (g.__kxAgSel = { on: false, set: new Set() }); }
+    const AG_TC = () => ({ actorId: CURRENT_USER_ID, appCode: 'APP.NEXUS', deviceId: activeDevice?.id, permissions: ['CORE.TASK.EDIT'], confirmed: true });
+    const AG_FC = () => ({ actorId: CURRENT_USER_ID, appCode: 'APP.KX.FINANCE', deviceId: activeDevice?.id, permissions: [], confirmed: true });
+    function agChangeDrop(at) { try {
+        localStorage.setItem('kx.ag.changes', JSON.stringify(agChanges().filter((x) => Number(x.at) !== Number(at))));
+    }
+    catch { } }
+    function agUndoable(x) { return (x.k === 'PAID' || x.k === 'MOVE' || x.k === 'SKIP' || x.k === 'PAUSE') && !!x.pid || (x.k === 'TASK_MOVE' && !!x.tid && !!x.from); }
+    async function agTaskReopen(id, status = 'TODO') { const t = await runtime.tasks?.get?.(id); if (!t)
+        throw new Error(TL('tq.missing')); await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { id, title: t.title, ownerApp: t.ownerApp, spaceIds: t.spaceIds, expectedRevision: t.revision, status, completedAt: '' }, AG_TC()); }
+    async function agChangeUndo(x) {
+        const CH = (p) => runtime.actions.invoke('ACTION.FINANCE.PLANNED.CHANGE', { id: x.pid, ...p }, AG_FC());
+        if (x.k === 'PAID') {
+            await CH({ op: 'RESTORE', date: x.from });
+            if (x.mv) {
+                try {
+                    await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.ARCHIVE', { id: x.mv }, AG_FC());
+                }
+                catch { }
+            }
+        }
+        else if (x.k === 'MOVE' || x.k === 'SKIP')
+            await CH({ op: 'RESTORE', date: x.from });
+        else if (x.k === 'PAUSE')
+            await CH({ op: 'RESUME' });
+        else if (x.k === 'TASK_MOVE') {
+            const t = await runtime.tasks?.get?.(x.tid);
+            if (!t)
+                throw new Error(TL('tq.missing'));
+            await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { id: x.tid, title: t.title, ownerApp: t.ownerApp, spaceIds: t.spaceIds, expectedRevision: t.revision, dueAt: new Date(x.from + 'T09:00:00').toISOString() }, AG_TC());
+        }
+        else
+            throw new Error(TL('undo.cannot'));
+        agChangeDrop(x.at);
+    }
+    function agUndoMenu(b) {
+        const dl = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString(UI_LOCALE === 'en' ? 'en-GB' : 'cs-CZ') : '';
+        const go = async (f) => { try {
+            await f();
+            toast(TL('undo.done'));
+            kxAgRefresh();
+        }
+        catch (e) {
+            toast(String(e?.message || e));
+        } };
+        if (b.dataset.agUndoTask) {
+            const id = String(b.dataset.agUndoTask);
+            kxMoreMenu(b, [{ key: 're', label: `↶ ${TL('undo.reopen')}`, hint: TL('undo.reopenHint'), run: () => go(() => agTaskReopen(id, 'TODO')) }, { key: 'wait', label: `⏸ ${TL('undo.wait')}`, hint: TL('undo.waitHint'), run: () => go(() => agTaskReopen(id, 'WAITING')) }]);
+            return;
+        }
+        const x = agChanges().find((c) => String(c.at) === String(b.dataset.agUndoCh || ''));
+        if (!x || !agUndoable(x)) {
+            toast(TL('undo.cannot'));
+            return;
+        }
+        const lab = x.k === 'PAID' ? `↶ ${TL('undo.unpay')}` : x.k === 'MOVE' ? `↶ ${TL('undo.unmove').replace('{d}', dl(x.from))}` : x.k === 'SKIP' ? `↶ ${TL('undo.unskip').replace('{d}', dl(x.from))}` : x.k === 'PAUSE' ? `▶ ${TL('undo.resume')}` : `↶ ${TL('undo.taskBack').replace('{d}', dl(x.from))}`;
+        const hint = x.k === 'PAID' ? TL('undo.unpayHint') : x.k === 'PAUSE' ? TL('undo.resumeHint') : TL('undo.backHint');
+        kxMoreMenu(b, [{ key: 'undo', label: lab, hint, run: () => go(() => agChangeUndo(x)) }, ...(x.k === 'PAID' || x.k === 'MOVE' || x.k === 'SKIP' ? [{ key: 'fin', label: `⌂ ${TL('pq.open')}`, run: () => openHubAt('APP.KX.FINANCE') }] : [])]);
+    }
+    async function agBulk(op) {
+        const S = agSelState();
+        const keys = [...S.set];
+        if (!keys.length) {
+            toast(TL('sel.none'));
+            return;
+        }
+        const parse = (k) => { const p = k.split('|'); return { t: p[0], p }; };
+        const tasks = keys.filter(k => k.startsWith('T|')).map(k => k.slice(2));
+        const pays = keys.filter(k => k.startsWith('P|')).map(k => { const p = parse(k).p; return { pid: p[1], date: p[2], amount: Number(p[3] || 0), sp: p[4], name: decodeURIComponent(p[5] || '') }; });
+        const dones = keys.filter(k => k.startsWith('D|')).map(k => k.slice(2));
+        const chs = keys.filter(k => k.startsWith('C|')).map(k => k.slice(2));
+        let ok = 0, bad = 0;
+        const tryOne = async (f) => { try {
+            await f();
+            ok++;
+        }
+        catch {
+            bad++;
+        } };
+        const kc = (a) => a.toLocaleString('cs-CZ') + ' ' + TL('viz.czk');
+        if (op === 'done') {
+            if (!tasks.length && !pays.length) {
+                toast(TL('sel.noneOpen'));
+                return;
+            }
+            const sum = pays.reduce((s, x) => s + x.amount, 0);
+            if (!await agConfirm(TL('sel.doneT'), TL('sel.doneQ').replace('{t}', String(tasks.length)).replace('{p}', String(pays.length)).replace('{a}', kc(sum)), `✓ ${TL('sel.done')}`))
+                return;
+            for (const id of tasks)
+                await tryOne(() => runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id }, AG_TC()));
+            for (const x of pays)
+                await tryOne(async () => { const today = new Date().toISOString().slice(0, 10); const dl = new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'); const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: x.sp, data: { kind: 'EXPENSE', date: today, amount: x.amount, currency: 'CZK', category: 'OTHER', counterparty: x.name, note: TL('pq.note').replace('{d}', dl) } }, AG_FC()); await runtime.actions.invoke('ACTION.FINANCE.PLANNED.CHANGE', { id: x.pid, op: 'PAID', date: x.date, movementId: mv?.id || null }, AG_FC()); agChangePush({ k: 'PAID', title: x.name, amount: x.amount, from: x.date, pid: x.pid, mv: mv?.id || null }); });
+        }
+        else if (op === 'move') {
+            if (!tasks.length && !pays.length) {
+                toast(TL('sel.noneOpen'));
+                return;
+            }
+            const tm = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+            const v = await agAskDate(TL('sel.moveT').replace('{n}', String(tasks.length + pays.length)), tm);
+            if (!v)
+                return;
+            for (const id of tasks)
+                await tryOne(async () => { const t = await runtime.tasks?.get?.(id); if (!t)
+                    throw new Error('missing'); agChangePush({ k: 'TASK_MOVE', title: t.title, from: String(t.dueAt || '').slice(0, 10), to: v, tid: id }); await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { id, title: t.title, ownerApp: t.ownerApp, spaceIds: t.spaceIds, expectedRevision: t.revision, dueAt: new Date(v + 'T09:00:00').toISOString() }, AG_TC()); });
+            for (const x of pays)
+                await tryOne(async () => { if (x.date === v)
+                    return; await runtime.actions.invoke('ACTION.FINANCE.PLANNED.CHANGE', { id: x.pid, op: 'MOVE', date: x.date, to: v }, AG_FC()); agChangePush({ k: 'MOVE', title: x.name, amount: x.amount, from: x.date, to: v, pid: x.pid }); });
+        }
+        else {
+            if (!dones.length && !chs.length) {
+                toast(TL('sel.noneDone'));
+                return;
+            }
+            for (const id of dones)
+                await tryOne(() => agTaskReopen(id, 'TODO'));
+            for (const at of chs) {
+                const x = agChanges().find((c) => String(c.at) === at);
+                if (x)
+                    await tryOne(() => agChangeUndo(x));
+            }
+        }
+        S.set.clear();
+        toast(TL('sel.result').replace('{n}', String(ok)) + (bad ? ' · ' + TL('sel.fail').replace('{n}', String(bad)) : ''));
+        kxAgRefresh();
+    }
+    function agSelBind(pl) {
+        const S = agSelState();
+        const bar = document.createElement('div');
+        bar.className = 'ag-selbar';
+        bar.dataset.agSelbar = '1';
+        const paint = () => {
+            const n = S.set.size;
+            const has = (p) => [...S.set].some(k => k.startsWith(p));
+            bar.innerHTML = `<button type="button" class="btn ghost compact" data-ag-selmode title="${esc(TL(S.on ? 'sel.offHelp' : 'sel.toggleHelp'))}">${S.on ? '✕ ' + esc(TL('sel.off')) : '☑ ' + esc(TL('sel.toggle'))}</button>${S.on ? `<span class="ag-selcnt">${esc(TL('sel.count').replace('{n}', String(n)))}</span><button type="button" class="btn compact" data-ag-bulk="done" title="${esc(TL('sel.doneHelp'))}" ${has('T|') || has('P|') ? '' : 'disabled'}>✓ ${esc(TL('sel.done'))}</button><button type="button" class="btn ghost compact" data-ag-bulk="move" title="${esc(TL('sel.moveHelp'))}" ${has('T|') || has('P|') ? '' : 'disabled'}>→ ${esc(TL('sel.move'))}</button><button type="button" class="btn ghost compact" data-ag-bulk="undo" title="${esc(TL('sel.undoHelp'))}" ${has('D|') || has('C|') ? '' : 'disabled'}>↶ ${esc(TL('sel.undo'))}</button>${n ? `<button type="button" class="btn ghost compact" data-ag-selclear title="${esc(TL('sel.clearHelp'))}">${esc(TL('sel.clear'))}</button>` : ''}` : ''}`;
+            bar.querySelector('[data-ag-selmode]').onclick = () => { S.on = !S.on; if (!S.on)
+                S.set.clear(); kxAgRefresh(); };
+            bar.querySelectorAll('[data-ag-bulk]').forEach(b => b.onclick = () => void agBulk(b.dataset.agBulk));
+            const c = bar.querySelector('[data-ag-selclear]');
+            if (c)
+                c.onclick = () => { S.set.clear(); pl.querySelectorAll('[data-ag-sel]').forEach(i => i.checked = false); paint(); };
+        };
+        paint();
+        pl.prepend(bar);
+        pl.querySelectorAll('[data-ag-sel]').forEach(i => i.onchange = () => { const k = String(i.dataset.agSel || ''); if (i.checked)
+            S.set.add(k);
+        else
+            S.set.delete(k); paint(); });
+        pl.querySelectorAll('[data-ag-undo-task],[data-ag-undo-ch]').forEach(b => b.onclick = (e) => { e.stopPropagation(); agUndoMenu(b); });
+    }
     async function agPayAction(b) {
         const pid = String(b.dataset.agPid), date = String(b.dataset.agDate), amount = Number(b.dataset.agAmt || 0), name = String(b.dataset.agName || ''), sp = String(b.dataset.agSp || '');
         const FC = { actorId: CURRENT_USER_ID, appCode: 'APP.KX.FINANCE', deviceId: activeDevice?.id, permissions: [], confirmed: true };
@@ -5296,15 +5454,14 @@ var KXAPP;
             { key: 'pay', label: `✓ ${TL('pq.pay')}`, hint: TL('pq.payHint'), run: async () => {
                     if (!await agConfirm(TL('pq.payT'), TL('pq.payQ').replace('{a}', kc).replace('{n}', name), `✓ ${TL('pq.pay')}`))
                         return;
-                    agChangePush({ k: 'PAID', title: name, amount, from: date });
-                    await ok(async () => { const today = new Date().toISOString().slice(0, 10); const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: sp, data: { kind: 'EXPENSE', date: today, amount, currency: 'CZK', category: 'OTHER', counterparty: name, note: TL('pq.note').replace('{d}', dl) } }, FC); await CH({ op: 'PAID', date, movementId: mv?.id || null }); }, TL('pq.paid'));
+                    await ok(async () => { const today = new Date().toISOString().slice(0, 10); const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: sp, data: { kind: 'EXPENSE', date: today, amount, currency: 'CZK', category: 'OTHER', counterparty: name, note: TL('pq.note').replace('{d}', dl) } }, FC); await CH({ op: 'PAID', date, movementId: mv?.id || null }); agChangePush({ k: 'PAID', title: name, amount, from: date, pid, mv: mv?.id || null }); }, TL('pq.paid'));
                 } },
             { key: 'move', label: `→ ${TL('pq.move')}`, hint: TL('pq.moveHint'), run: async () => { const to = await agAskMoveDate(date); if (!to)
-                    return; await ok(async () => { await CH({ op: 'MOVE', date, to }); agChangePush({ k: 'MOVE', title: name, amount, from: date, to }); }, TL('mv.done').replace('{d}', new Date(to + 'T12:00:00').toLocaleDateString('cs-CZ')) + (Date.parse(to + 'T12:00:00') > Date.now() + agUi.horizon * 86400000 ? ' · ' + TL('mv.outside') : '')); } },
+                    return; await ok(async () => { await CH({ op: 'MOVE', date, to }); agChangePush({ k: 'MOVE', title: name, amount, from: date, to, pid }); }, TL('mv.done').replace('{d}', new Date(to + 'T12:00:00').toLocaleDateString('cs-CZ')) + (Date.parse(to + 'T12:00:00') > Date.now() + agUi.horizon * 86400000 ? ' · ' + TL('mv.outside') : '')); } },
             { key: 'pause', label: `⏸ ${TL('pq.pause')}`, hint: TL('pq.pauseHint'), run: async () => { if (!await agConfirm(TL('pq.pauseT'), TL('pq.pauseQ').replace('{n}', name).replace('{d}', dl), `⏸ ${TL('pq.pause')}`))
-                    return; await ok(async () => { await CH({ op: 'PAUSE', from: date }); agChangePush({ k: 'PAUSE', title: name, amount, from: date }); }, TL('pq.paused')); } },
+                    return; await ok(async () => { await CH({ op: 'PAUSE', from: date }); agChangePush({ k: 'PAUSE', title: name, amount, from: date, pid }); }, TL('pq.paused')); } },
             { key: 'skip', label: `✕ ${TL('pq.skip')}`, hint: TL('pq.skipHint'), danger: true, run: async () => { if (!await agConfirm(TL('pq.skipT'), TL('pq.skipQ').replace('{n}', name).replace('{d}', dl), `✕ ${TL('pq.skip')}`, true))
-                    return; await ok(async () => { await CH({ op: 'SKIP', date }); agChangePush({ k: 'SKIP', title: name, amount, from: date }); }, TL('pq.skipped')); } },
+                    return; await ok(async () => { await CH({ op: 'SKIP', date }); agChangePush({ k: 'SKIP', title: name, amount, from: date, pid }); }, TL('pq.skipped')); } },
             { key: 'stop', label: `⛔ ${TL('pq.stop')}`, hint: TL('pq.stopHint'), danger: true, run: async () => { if (!await agConfirm(TL('pq.stopT'), TL('pq.stopQ').replace('{n}', name).replace('{d}', dl), `⛔ ${TL('pq.stop')}`, true))
                     return; await ok(async () => { await CH({ op: 'STOP', date }); agChangePush({ k: 'STOP', title: name, amount, from: date }); }, TL('pq.stopped')); } },
             { key: 'totask', group: TL('cv.group'), label: `☑ ${TL('cv.payToTask')}`, hint: TL('cv.payToTaskHint'), run: async () => {
@@ -5345,7 +5502,7 @@ var KXAPP;
             return;
         }
         const save = async (patch, msg) => { if (patch?.dueAt && patch.dueAt !== t.dueAt)
-            agChangePush({ k: 'TASK_MOVE', title: t.title, from: String(t.dueAt || '').slice(0, 10), to: String(patch.dueAt).slice(0, 10) }); try {
+            agChangePush({ k: 'TASK_MOVE', title: t.title, from: String(t.dueAt || '').slice(0, 10), to: String(patch.dueAt).slice(0, 10), tid: id }); try {
             await runtime.actions.invoke('ACTION.CORE.TASK.SAVE', { id, title: t.title, ownerApp: t.ownerApp, spaceIds: t.spaceIds, expectedRevision: t.revision, ...patch }, TC);
             toast(msg);
             kxAgRefresh();

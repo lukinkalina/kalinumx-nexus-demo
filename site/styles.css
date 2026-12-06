@@ -2401,3 +2401,10 @@ html body [data-spxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-sp
 html[data-kx-scheme="light"] body [data-spxlist] a[data-spx-link]{color:#7a5a12}
 @media (max-width:760px){[data-spxlist] table{display:block;max-width:100%;overflow-x:auto}[data-spxlist] table :is(td,th){white-space:nowrap}[data-spxlist] table td:first-child{white-space:normal;min-width:120px}[data-spxlist] tr.kx-spx-grp td{white-space:normal}}
 html[data-kx-scheme="light"] body [data-spxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-spxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-spxlist] tr.kx-spx-grp td{background:#eef0f3 !important}
+/* N2.6b+ My day – multi-select bar + undo */
+.ag-selbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.ag-selbar .ag-selcnt{font-weight:700;margin:0 4px}.ag-selbar button[disabled]{opacity:.45;cursor:not-allowed}
+.ag-prow input.ag-selbox{width:18px;height:18px;margin:0;accent-color:var(--kx-t1,#d6b25e);cursor:pointer}
+.ag-prow-done button.ag-undo{opacity:1;min-width:30px;padding:2px 6px}.ag-prow-done:has(button.ag-undo:hover){opacity:.9}
+@media (max-width:760px){.ag-prow.ag-prow-done{grid-template-columns:22px minmax(0,1fr) auto auto !important}.ag-selbar{gap:4px}}
+html body .ag-selbar button.btn[disabled]{opacity:.4 !important;filter:saturate(.3);cursor:not-allowed}
+@media (max-width:760px){html body .content [data-ag-plan] .ag-prow:not(.ag-prow-done) > button[data-ag-done]{grid-column:2 / -1 !important;justify-self:end}}
