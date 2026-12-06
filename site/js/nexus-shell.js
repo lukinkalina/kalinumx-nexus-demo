@@ -3485,6 +3485,119 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): SERVICE – where each repair is: grouped by state, days in service, next deadline (⚠ overdue / ≤ 2 days, waiting for a part > 7 days), state change in place (→ next state), parts / work / customer price → profit, 💰 to Finance once (customer: income, own: expense) */
+    function kxRepairSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.SERVICE')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-srxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.srxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SERVICE', permissions: ['SERVICE.REPAIR.EDIT'] });
+        const ST = ['RECEIVED', 'DIAGNOSIS', 'WAITING_PART', 'IN_REPAIR', 'DONE', 'HANDED'];
+        const IC = { RECEIVED: '📥', DIAGNOSIS: '🔍', WAITING_PART: '📦', IN_REPAIR: '🔧', DONE: '✅', HANDED: '🤝' };
+        let showHanded = false;
+        let srxQ = Promise.resolve();
+        let srxT = 0;
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'SERVICE.REPAIR' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const costs = new Map(all.filter((r) => r.type === 'SRX.COST').map((r) => [String(r.data?.repairId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+            const rows = items.map((r) => {
+                const st = ST.includes(String(r.data?.state)) ? String(r.data.state) : 'RECEIVED';
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: Date.parse(String(d.dueAt).slice(0, 10) + 'T12:00:00') })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const c = costs.get(r.id);
+                const parts = +(c?.data?.parts || 0), work = +(c?.data?.work || 0), price = +(c?.data?.price || 0);
+                const since = Date.parse(String(r.createdAt || ''));
+                const stAt = Date.parse(String(c?.data?.stateAt?.[st] || ''));
+                return { r, st, next: open[0] || null, parts, work, price, cust: String(r.data?.kind) === 'CUSTOMER', days: Number.isFinite(since) ? Math.max(0, -dd(since)) : null, inState: Number.isFinite(stAt) ? Math.max(0, -dd(stAt)) : null, fin: !!c?.data?.finAt, area: areaOf(r) };
+            });
+            rows.sort((a, b) => ST.indexOf(a.st) - ST.indexOf(b.st) || (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15));
+            const cnt = (s) => rows.filter(x => x.st === s).length;
+            const late = (x) => x.st !== 'HANDED' && (x.next && dd(x.next.t) <= 2 || x.st === 'WAITING_PART' && (x.inState ?? 0) > 7);
+            const urgent = rows.filter(late).length;
+            const ym = new Date().toISOString().slice(0, 7);
+            const monthRows = rows.filter(x => x.cust && x.price > 0 && x.st === 'HANDED' && String(costs.get(x.r.id)?.data?.stateAt?.HANDED || '').startsWith(ym));
+            const rev = monthRows.reduce((s, x) => s + x.price, 0), prof = monthRows.reduce((s, x) => s + x.price - x.parts - x.work, 0);
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const left = (x) => { if (!x.next || x.st === 'HANDED')
+                return '<span class="muted">–</span>'; const n = dd(x.next.t); const w = `${Math.abs(n)} ${esc(kxDaysWord(Math.abs(n)))}`; const head = `${esc(TL('srx.k.' + x.next.kind))} · ${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}<br>`; return head + (n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w))}</span>` : n === 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>` : n <= 2 ? `<span class="kx-warn">⚠ ${esc(TL('rlx.in').replace('{n}', w))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w))}</span>`); };
+            const vis = ST.filter(s => cnt(s) && (s !== 'HANDED' || showHanded));
+            box.innerHTML = `<summary>🔧 ${esc(TL('srx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${ST.filter(s => cnt(s)).map(s => `${IC[s]} ${esc(TL('srx.s.' + s))}: <b>${cnt(s)}</b>`).join(' · ')}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('srx.urgent').replace('{n}', String(urgent)))}</span></div>` : ''}${rev ? `<div>💰 ${esc(TL('srx.month'))}: <b>${kc(rev)}</b> · ${esc(TL('srx.profit'))}: <b>${kc(prof)}</b></div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('srx.name'))}</th><th>${esc(TL('srx.days'))}</th><th>${esc(TL('srx.next'))}</th><th>${esc(TL('srx.money'))}</th><th></th></tr></thead><tbody>${vis.map(s => `<tr class="kx-spx-grp"><td colspan="5">${IC[s]} <b>${esc(TL('srx.s.' + s))}</b> (${cnt(s)})</td></tr>` + rows.filter(x => x.st === s).map(x => {
+                const i = ST.indexOf(x.st);
+                const nx = i >= 0 && i < ST.length - 1 ? ST[i + 1] : '';
+                const pr = x.price - x.parts - x.work;
+                return `<tr data-srx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.customer || x.r.data?.device ? `<br><small class="muted">${esc([x.r.data?.customer, x.r.data?.device].filter(Boolean).join(' · '))}</small>` : ''}</td>
+            <td>${x.days === null ? '–' : `${x.days} ${esc(kxDaysWord(x.days))}`}${x.st === 'WAITING_PART' && x.inState !== null ? `<br><small class="${x.inState > 7 ? 'kx-warn' : 'muted'}">${x.inState > 7 ? '⚠ ' : ''}${esc(TL('srx.waiting').replace('{n}', `${x.inState} ${kxDaysWord(x.inState)}`))}</small>` : ''}</td><td>${left(x)}</td>
+            <td><div class="kx-srx-money"><label>${esc(TL('srx.parts'))} <input type="number" min="0" step="1" data-srx-m="parts" value="${x.parts || ''}" placeholder="0" title="${esc(TL('srx.partsHelp'))}"></label><label>${esc(TL('srx.work'))} <input type="number" min="0" step="1" data-srx-m="work" value="${x.work || ''}" placeholder="0" title="${esc(TL('srx.workHelp'))}"></label>${x.cust ? `<label>${esc(TL('srx.price'))} <input type="number" min="0" step="1" data-srx-m="price" value="${x.price || ''}" placeholder="0" title="${esc(TL('srx.priceHelp'))}"></label>${x.price ? `<small class="${pr < 0 ? 'kx-warn' : 'kx-ok'}">${pr < 0 ? '⚠' : '✓'} ${esc(TL('srx.profit'))} ${kc(pr)}</small>` : ''}` : x.parts + x.work ? `<small class="muted">${esc(TL('srx.total'))} ${kc(x.parts + x.work)}</small>` : ''}</div></td>
+            <td><div class="kx-rlx-act">${nx ? `<button type="button" class="btn ghost compact" data-srx-next="${nx}" title="${esc(TL('srx.nextHelp').replace('{s}', TL('srx.s.' + nx)))}">→ ${esc(TL('srx.s.' + nx))}</button>` : ''}${x.st === 'WAITING_PART' ? '' : `<button type="button" class="btn ghost compact" data-srx-next="WAITING_PART" title="${esc(TL('srx.partHelp'))}" ${x.st === 'HANDED' || x.st === 'DONE' ? 'hidden' : ''}>📦 ${esc(TL('srx.part'))}</button>`}${(x.st === 'DONE' || x.st === 'HANDED') && !x.fin && (x.cust ? x.price > 0 : x.parts + x.work > 0) ? `<button type="button" class="btn ghost compact" data-srx-fin title="${esc(TL(x.cust ? 'srx.finHelpIn' : 'srx.finHelpOut'))}">💰 ${esc(TL('spx.toFin'))}</button>` : ''}${x.fin ? `<small class="kx-ok">✓ ${esc(TL('spx.inFin'))}</small>` : ''}</div></td></tr>`;
+            }).join('')).join('')}</tbody></table>${cnt('HANDED') ? `<button type="button" class="btn ghost compact" data-srx-handed title="${esc(TL('srx.handedHelp'))}">${showHanded ? '▴ ' + esc(TL('srx.hideHanded')) : '▾ ' + esc(TL('srx.showHanded').replace('{n}', String(cnt('HANDED'))))}</button> ` : ''}<small class="muted">${esc(TL('srx.note'))}</small>` : `<p class="muted">${esc(TL('srx.none'))}</p>`}`;
+            const hb = box.querySelector('[data-srx-handed]');
+            if (hb)
+                hb.onclick = () => { showHanded = !showHanded; void draw(); };
+            box.querySelectorAll('[data-srx-row]').forEach(tr => {
+                const id = String(tr.dataset.srxRow);
+                const x = rows.find(y => y.r.id === id);
+                const saveCost = async (data) => { const cur = await runtime.entities.get('SRX.COST.' + id).catch(() => null); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, ...data, stateAt: { ...(cur.data?.stateAt || {}), ...(data.stateAt || {}) } } } : { id: 'SRX.COST.' + id, type: 'SRX.COST', ownerApp: 'APP.KX.SERVICE', schema: 'KX.SRX.COST/1', spaceIds: x.r.spaceIds || [], data: { repairId: id, parts: 0, work: 0, price: 0, stateAt: {}, ...data } }, SC()); };
+                tr.querySelectorAll('[data-srx-m]').forEach(inp => inp.onchange = () => { const v = Math.max(0, parseFloat(String(inp.value).replace(',', '.')) || 0); /* one write at a time – quick edits of several fields must not race on the same record */ /* one write at a time – quick edits of several fields must not race on the same record */ srxQ = srxQ.then(async () => { try {
+                    await saveCost({ [String(inp.dataset.srxM)]: v });
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } }).then(() => { clearTimeout(srxT); srxT = setTimeout(() => void draw(), 250); }); });
+                tr.querySelectorAll('[data-srx-next]').forEach(b => b.onclick = async () => { const st = String(b.dataset.srxNext); b.setAttribute('disabled', ''); try {
+                    const r = await runtime.entities.get(id);
+                    await runtime.actions.invoke('ACTION.SERVICE.REPAIR.UPDATE', { id, expectedRevision: r.revision, state: st }, SC());
+                    await saveCost({ stateAt: { [st]: new Date().toISOString() } });
+                    toast(TL('srx.moved').replace('{s}', TL('srx.s.' + st)));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); });
+                const fb = tr.querySelector('[data-srx-fin]');
+                if (fb)
+                    fb.onclick = async () => {
+                        const amount = x.cust ? x.price : x.parts + x.work;
+                        if (!confirm(TL(x.cust ? 'srx.finQin' : 'srx.finQout').replace('{a}', kc(amount)).replace('{n}', nm(x.r))))
+                            return;
+                        fb.setAttribute('disabled', '');
+                        try {
+                            const cur = await runtime.entities.get('SRX.COST.' + id).catch(() => null);
+                            if (cur?.data?.finAt) {
+                                void draw();
+                                return;
+                            }
+                            const sp = x.r.spaceIds || [];
+                            const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                            const all2 = await runtime.memberships.listSpaces();
+                            const company = x.area === 'F';
+                            const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                            await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: x.cust ? 'INCOME' : 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount, currency: 'CZK', category: x.cust ? (company ? 'SALES' : 'OTHER_INCOME') : (company ? 'TOOLS_MACHINES' : 'OTHER'), counterparty: String(x.r.data?.customer || '') || nm(x.r), note: `${TL('srx.finNote')}: ${nm(x.r)}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            await saveCost({ finAt: new Date().toISOString() });
+                            toast(TL('srx.finDone'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3701,6 +3814,9 @@ var KXAPP;
         }
         catch { } try {
             kxRentalSweep();
+        }
+        catch { } try {
+            kxRepairSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
