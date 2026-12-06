@@ -3123,6 +3123,114 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: deepen other hubs): MAINTENANCE – work log per machine (date, kind, operating hours, cost → Finance “nářadí a stroje” / household “ostatní”), rules “every N hours: kind” with hours left (⚠ amber ≤ 10 % of the interval or overdue), cost this year, overdue planned tasks */
+    function kxMaintSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.MAINTENANCE')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-mxlog]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.mxlog = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const nf = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
+        const MC = () => ({ ...lyCtx(), appCode: 'APP.KX.MAINTENANCE' });
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const KINDS = ['CLEANING', 'LUBRICATION', 'CALIBRATION', 'PART_REPLACEMENT', 'FILTER', 'INSPECTION', 'OTHER'];
+        const KL = (k) => TL('mxl.k.' + k);
+        let sel = '';
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const mach = all.filter((r) => r.type === 'MAINTENANCE.MACHINE' && !r.archivedAt).sort((x, y) => String(x.data?.name || '').localeCompare(String(y.data?.name || ''), 'cs'));
+            if (!sel || !mach.some((m) => m.id === sel))
+                sel = mach[0]?.id || '';
+            const m = mach.find((x) => x.id === sel);
+            if (!m) {
+                box.innerHTML = `<summary>🛠 ${esc(TL('mxl.title'))}</summary><p class="muted">${esc(TL('mxl.noMachine'))}</p>`;
+                return;
+            }
+            const ent = await runtime.entities.get('MXL.LOG.' + sel).catch(() => null);
+            const log = [...(ent?.data?.log || [])].sort((x, y) => String(x.date).localeCompare(String(y.date)));
+            const rules = ent?.data?.rules || [];
+            const hoursNow = Math.max(0, ...log.map((x) => +x.hours || 0));
+            const y = String(new Date().getFullYear());
+            const costY = log.filter((x) => String(x.date).startsWith(y)).reduce((s, x) => s + (+x.cost || 0), 0);
+            const overdue = (m.data?.deadlines || []).filter((d) => d.dueAt && !d.doneAt && !d.completedAt && Date.parse(d.dueAt) < day0).length;
+            const ruleRows = rules.map((r, i) => { const last = [...log].reverse().find((x) => x.kind === r.kind && +x.hours > 0); const base = last ? +last.hours : 0; const next = base + (+r.everyH); const left = hoursNow ? next - hoursNow : null; return { r, i, next, left }; });
+            box.innerHTML = `<summary>🛠 ${esc(TL('mxl.title'))}</summary>
+          <div class="kx-pel-act" data-keep-select><label class="kx-lf"><span>${esc(TL('mxl.machine'))}</span><select data-mxl-sel>${mach.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(String(x.data?.name || x.title || '').replace(/^DEMO\s*·\s*/, ''))}</option>`).join('')}</select></label>
+            <div>⏱ ${esc(TL('mxl.hoursNow'))}: <b>${hoursNow ? nf(hoursNow) + ' h' : '–'}</b> · 💰 ${esc(TL('mxl.costY').replace('{y}', y))}: <b>${kc(costY)}</b>${overdue ? ` · <span class="kx-warn">⚠ ${esc(TL('mxl.overdue').replace('{n}', String(overdue)))}</span>` : ''}</div></div>
+          ${ruleRows.length ? `<div class="kx-en-meter"><b>🔁 ${esc(TL('mxl.rules'))}</b>${ruleRows.map((x) => `<div class="kx-en-row"><span>${esc(KL(x.r.kind))} · ${esc(TL('mxl.every').replace('{n}', nf(+x.r.everyH)))}</span><span>${esc(TL('mxl.nextAt').replace('{n}', nf(x.next)))}${x.left === null ? '' : ` · ${x.left <= 0 ? `<span class="kx-warn">⚠ ${esc(TL('mxl.due'))}</span>` : x.left <= (+x.r.everyH) * 0.1 ? `<span class="kx-warn">⚠ ${esc(TL('mxl.left').replace('{n}', nf(x.left)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('mxl.left').replace('{n}', nf(x.left)))}</span>`}`}</span><button type="button" class="btn ghost compact" data-mxl-rdel="${x.i}" title="${esc(TL('mxl.rdelHelp'))}">🗑</button></div>`).join('')}</div>` : ''}
+          <div class="kx-pel-grid" data-keep-select>
+            <label class="kx-lf"><span>${esc(TL('mxl.date'))}</span><input type="date" data-mxl="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+            <label class="kx-lf"><span>${esc(TL('mxl.kind'))}</span><select data-mxl="kind">${KINDS.map(k => `<option value="${k}">${esc(KL(k))}</option>`).join('')}</select></label>
+            <label class="kx-lf"><span>${esc(TL('mxl.hours'))}</span><input type="number" min="0" step="0.1" data-mxl="hours" placeholder="${hoursNow ? esc(String(hoursNow)) : '0'}"></label>
+            <label class="kx-lf"><span>${esc(TL('mxl.cost'))}</span><input type="number" min="0" step="1" data-mxl="cost" placeholder="0"></label>
+            <label class="kx-lf kx-lf-wide"><span>${esc(TL('mxl.note'))}</span><input type="text" data-mxl="note" placeholder="${esc(TL('mxl.notePh'))}"></label></div>
+          <div class="kx-pel-act"><label class="kx-chk"><input type="checkbox" data-mxl="fin" checked> ${esc(TL('mxl.toFin'))}</label><button type="button" class="btn" data-mxl-add title="${esc(TL('mxl.addHelp'))}">＋ ${esc(TL('mxl.add'))}</button></div>
+          <details class="kx-mxl-rule"><summary>🔁 ${esc(TL('mxl.raddTitle'))}</summary><div class="kx-pel-act"><label class="kx-lf"><span>${esc(TL('mxl.ruleKind'))}</span><select data-mxl="rkind">${KINDS.map(k => `<option value="${k}">${esc(KL(k))}</option>`).join('')}</select></label><label class="kx-lf"><span>${esc(TL('mxl.ruleEvery'))}</span><input type="number" min="1" step="1" data-mxl="revery" placeholder="200"></label><button type="button" class="btn ghost" data-mxl-radd title="${esc(TL('mxl.raddHelp'))}">🔁 ${esc(TL('mxl.radd'))}</button></div></details>
+          ${log.length ? `<div class="kx-en-meter">${log.slice(-6).reverse().map((x) => `<div class="kx-en-row"><span>${esc(new Date(x.date + 'T12:00:00').toLocaleDateString('cs-CZ'))} · <b>${esc(KL(x.kind))}</b>${+x.hours ? ` · ${esc(nf(+x.hours))} h` : ''}${x.note ? ' · ' + esc(x.note) : ''}</span><span>${+x.cost ? kc(+x.cost) : ''}</span><button type="button" class="btn ghost compact" data-mxl-del="${esc(x.id)}" title="${esc(TL('mxl.delHelp'))}">🗑</button></div>`).join('')}</div>` : `<p class="muted">${esc(TL('mxl.none'))}</p>`}`;
+            const g = (k) => box.querySelector(`[data-mxl="${k}"]`);
+            const num = (k) => { const v = parseFloat(String(g(k).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+            const save = async (data) => { const cur = await runtime.entities.get('MXL.LOG.' + sel).catch(() => null); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, ...data } } : { id: 'MXL.LOG.' + sel, type: 'MXL.LOG', ownerApp: 'APP.KX.MAINTENANCE', schema: 'KX.MXL.LOG/1', spaceIds: m.spaceIds || [], data: { machineId: sel, log: [], rules: [], ...data } }, MC()); };
+            box.querySelector('[data-mxl-sel]').onchange = e => { sel = String(e.target.value); void draw(); };
+            box.querySelector('[data-mxl-add]').onclick = async () => {
+                const hours = num('hours');
+                if (hours && hoursNow && hours < hoursNow && !confirm(TL('mxl.lessQ').replace('{n}', nf(hoursNow)))) {
+                    return;
+                }
+                const date = String(g('date').value || new Date().toISOString().slice(0, 10));
+                const cost = num('cost');
+                const kind = g('kind').value;
+                try {
+                    await save({ log: [...log, { id: 'M' + Date.now().toString(36), date, kind, hours, cost, note: String(g('note').value || '').slice(0, 120) }].slice(-1000) });
+                    if (g('fin').checked && cost > 0) {
+                        const kinds = await kxSpaceKinds();
+                        const sp = m.spaceIds || [];
+                        const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                        const all2 = await runtime.memberships.listSpaces();
+                        const company = kk.some((k) => /COMPANY|WORKSHOP/.test(k));
+                        const target = company ? (sp[kk.indexOf('COMPANY')] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                        await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date, amount: cost, currency: 'CZK', category: company ? 'TOOLS_MACHINES' : 'OTHER', counterparty: String(m.data?.name || '').replace(/^DEMO\s*·\s*/, ''), note: `${TL('mxl.noteFin')}: ${KL(kind)}${hours ? ` · ${nf(hours)} h` : ''}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                    }
+                    toast(TL('mxl.added'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                }
+                void draw();
+            };
+            box.querySelector('[data-mxl-radd]').onclick = async () => { const n = num('revery'); if (!(n > 0)) {
+                toast(TL('mxl.ruleNeed'));
+                return;
+            } try {
+                await save({ rules: [...rules.filter((r) => r.kind !== g('rkind').value), { kind: g('rkind').value, everyH: n }] });
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); };
+            box.querySelectorAll('[data-mxl-rdel]').forEach(b => b.onclick = async () => { try {
+                await save({ rules: rules.filter((_, i) => i !== Number(b.dataset.mxlRdel)) });
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+            box.querySelectorAll('[data-mxl-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('mxl.delQ')))
+                return; try {
+                await save({ log: log.filter((x) => x.id !== b.dataset.mxlDel) });
+            }
+            catch (er) {
+                toast(String(er?.message || er));
+            } void draw(); });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3330,6 +3438,9 @@ var KXAPP;
         }
         catch { } try {
             kxValiditySweep();
+        }
+        catch { } try {
+            kxMaintSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
