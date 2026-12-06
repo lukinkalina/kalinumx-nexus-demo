@@ -3029,6 +3029,65 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: deepen other hubs): CONTRACTS – nearest deciding date per contract (notice deadline / renewal / end / valid to), days left (⚠ amber < 30), price + period (stored next to the record, same spaces), monthly / yearly totals per area */
+    function kxContractSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.CONTRACTS')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-cnxcost]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.cnxcost = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const CC = () => ({ ...lyCtx(), appCode: 'APP.KX.CONTRACTS' });
+        const PER = { M: 1, Q: 3, Y: 12 };
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const KL = (k) => TL('cnx.dl.' + k) !== 'cnx.dl.' + k ? TL('cnx.dl.' + k) : k;
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'CONTRACTS.CONTRACT' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = await Promise.all(items.map(async (r) => {
+                const dl = (r.data?.deadlines || []).filter((d) => /NOTICE_DEADLINE|RENEWAL|END/.test(String(d.kind)) && d.dueAt && !d.doneAt && !d.completedAt).map((d) => ({ t: Date.parse(d.dueAt), kind: String(d.kind) })).filter((x) => x.t >= day0);
+                if (r.data?.validTo) {
+                    const vt = Date.parse(String(r.data.validTo).slice(0, 10) + 'T12:00:00');
+                    if (vt >= day0)
+                        dl.push({ t: vt, kind: 'VALID_TO' });
+                }
+                dl.sort((x, y) => x.t - y.t);
+                const p = await runtime.entities.get('CNX.PRICE.' + r.id).catch(() => null);
+                const price = +(p?.data?.price || 0), per = String(p?.data?.period || 'M');
+                return { r, next: dl[0] || null, price, per, month: price / (PER[per] || 1), area: areaOf(r) };
+            }));
+            rows.sort((a, b) => (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15));
+            const tot = (k) => rows.filter(x => x.area === k).reduce((s, x) => s + x.month, 0);
+            const AR = [['R', '👪 ' + TL('snap.family')], ['F', '🏢 ' + TL('snap.company')], ['M', '👤 ' + TL('snap.mine')]];
+            const soon = rows.filter(x => x.next && (x.next.t - day0) / D < 30).length;
+            box.innerHTML = `<summary>📑 ${esc(TL('cnx.title'))}</summary>${items.length ? `<div class="kx-cmp-out">${rows.some(x => x.price) ? `<div>${AR.filter(([k]) => tot(k) > 0).map(([k, l]) => `${esc(l)}: <b>${kc(tot(k))}</b>/${esc(TL('sub.month'))} (${kc(tot(k) * 12)}/${esc(TL('sub.year'))})`).join(' · ')}</div>` : ''}${soon ? `<div><span class="kx-warn">⚠ ${esc(TL('cnx.soon').replace('{n}', String(soon)))}</span></div>` : ''}${rows.some(x => !x.price) ? `<small class="muted">${esc(TL('cnx.fill'))}</small>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('cnx.name'))}</th><th>${esc(TL('cnx.next'))}</th><th>${esc(TL('cnx.left'))}</th><th>${esc(TL('sub.price'))}</th><th>${esc(TL('sub.period'))}</th><th>${esc(TL('sub.perMonth'))}</th></tr></thead><tbody>${rows.map(x => { const dd = x.next ? Math.round((x.next.t - day0) / D) : null; return `<tr data-cnx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.counterparty ? `<br><small class="muted">${esc(x.r.data.counterparty)}</small>` : ''}</td><td>${x.next ? `${esc(KL(x.next.kind))}<br><small>${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}</small>` : '<span class="muted">–</span>'}</td><td>${dd === null ? '–' : dd < 30 ? `<span class="kx-warn">⚠ ${dd} ${esc(kxDaysWord(dd))}</span>` : `<span class="kx-ok">✓ ${dd} ${esc(kxDaysWord(dd))}</span>`}</td><td><input type="number" min="0" step="1" data-cnx-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('sub.price'))}"></td><td><select data-cnx-per aria-label="${esc(TL('sub.period'))}">${['M', 'Q', 'Y'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('sub.per.' + k))}</option>`).join('')}</select></td><td><b>${x.price ? kc(x.month) : '–'}</b></td></tr>`; }).join('')}</tbody></table><small class="muted">${esc(TL('cnx.note'))}</small>` : `<p class="muted">${esc(TL('cnx.none'))}</p>`}`;
+            box.querySelectorAll('[data-cnx-row]').forEach(tr => {
+                const id = String(tr.dataset.cnxRow);
+                const x = rows.find(y => y.r.id === id);
+                const pi = tr.querySelector('[data-cnx-price]'), ps = tr.querySelector('[data-cnx-per]');
+                const store = async () => { const price = Math.max(0, parseFloat(String(pi.value).replace(',', '.')) || 0); const cur = await runtime.entities.get('CNX.PRICE.' + id).catch(() => null); try {
+                    await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, price, period: ps.value } } : { id: 'CNX.PRICE.' + id, type: 'CNX.PRICE', ownerApp: 'APP.KX.CONTRACTS', schema: 'KX.CNX.PRICE/1', spaceIds: x.r.spaceIds || [], data: { contractId: id, price, period: ps.value } }, CC());
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); };
+                pi.onchange = () => void store();
+                ps.onchange = () => void store();
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3230,6 +3289,9 @@ var KXAPP;
         }
         catch { } try {
             kxAssetSweep();
+        }
+        catch { } try {
+            kxContractSweep();
         }
         catch { } try {
             kxHubxHelpSweep();

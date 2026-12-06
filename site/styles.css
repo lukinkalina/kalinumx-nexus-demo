@@ -2381,3 +2381,8 @@ html body [data-hcost] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-hcos
 }
 html[data-kx-scheme="light"] body :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table :is(tr,td){background:#ffffff !important}
 html[data-kx-scheme="light"] body :is([data-subcost],[data-hcost],[data-wcover],[data-grades],[data-garden],.kx-pel-seasons) table th{background:#f3f4f6 !important}
+
+[data-cnxcost] input[data-cnx-price]{width:100px}[data-cnxcost] select[data-cnx-per]{min-width:110px}
+html body [data-cnxcost] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-cnxcost] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-cnxcost] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-cnxcost] .kx-warn{color:#8f4f00}
+@media (max-width:760px){[data-cnxcost] table{display:block;max-width:100%;overflow-x:auto}[data-cnxcost] table :is(td,th){white-space:nowrap}[data-cnxcost] table td:first-child{white-space:normal;min-width:120px}}
+html[data-kx-scheme="light"] body [data-cnxcost] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-cnxcost] table th{background:#f3f4f6 !important}
