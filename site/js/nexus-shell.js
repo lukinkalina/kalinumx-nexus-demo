@@ -3071,7 +3071,7 @@ var KXAPP;
             const AR = [['R', '👪 ' + TL('snap.family')], ['F', '🏢 ' + TL('snap.company')], ['M', '👤 ' + TL('snap.mine')]];
             const soon = rows.filter(x => x.next && (x.next.t - day0) / D < 30).length;
             box.innerHTML = `<summary>📑 ${esc(TL('cnx.title'))}</summary>${items.length ? `<div class="kx-cmp-out">${rows.some(x => x.price) ? `<div>${AR.filter(([k]) => tot(k) > 0).map(([k, l]) => `${esc(l)}: <b>${kc(tot(k))}</b>/${esc(TL('sub.month'))} (${kc(tot(k) * 12)}/${esc(TL('sub.year'))})`).join(' · ')}</div>` : ''}${soon ? `<div><span class="kx-warn">⚠ ${esc(TL('cnx.soon').replace('{n}', String(soon)))}</span></div>` : ''}${rows.some(x => !x.price) ? `<small class="muted">${esc(TL('cnx.fill'))}</small>` : ''}</div>
-          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('cnx.name'))}</th><th>${esc(TL('cnx.next'))}</th><th>${esc(TL('cnx.left'))}</th><th>${esc(TL('sub.price'))}</th><th>${esc(TL('sub.period'))}</th><th>${esc(TL('sub.perMonth'))}</th></tr></thead><tbody>${rows.map(x => { const dd = x.next ? Math.round((x.next.t - day0) / D) : null; return `<tr data-cnx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.counterparty ? `<br><small class="muted">${esc(x.r.data.counterparty)}</small>` : ''}</td><td>${x.next ? `${esc(KL(x.next.kind))}<br><small>${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}</small>` : '<span class="muted">–</span>'}</td><td>${dd === null ? '–' : dd < 30 ? `<span class="kx-warn">⚠ ${dd} ${esc(kxDaysWord(dd))}</span>` : `<span class="kx-ok">✓ ${dd} ${esc(kxDaysWord(dd))}</span>`}</td><td><input type="number" min="0" step="1" data-cnx-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('sub.price'))}"></td><td><select data-cnx-per aria-label="${esc(TL('sub.period'))}">${['M', 'Q', 'Y'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('sub.per.' + k))}</option>`).join('')}</select></td><td><b>${x.price ? kc(x.month) : '–'}</b></td></tr>`; }).join('')}</tbody></table><small class="muted">${esc(TL('cnx.note'))}</small>` : `<p class="muted">${esc(TL('cnx.none'))}</p>`}`;
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('cnx.name'))}</th><th>${esc(TL('cnx.left'))}</th><th>${esc(TL('cnx.next'))}</th><th>${esc(TL('sub.price'))}</th><th>${esc(TL('sub.period'))}</th><th>${esc(TL('sub.perMonth'))}</th></tr></thead><tbody>${rows.map(x => { const dd = x.next ? Math.round((x.next.t - day0) / D) : null; return `<tr data-cnx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.counterparty ? `<br><small class="muted">${esc(x.r.data.counterparty)}</small>` : ''}</td><td>${dd === null ? '–' : dd < 30 ? `<span class="kx-warn">⚠ ${dd} ${esc(kxDaysWord(dd))}</span>` : `<span class="kx-ok">✓ ${dd} ${esc(kxDaysWord(dd))}</span>`}</td><td>${x.next ? `${esc(KL(x.next.kind))}<br><small>${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}</small>` : '<span class="muted">–</span>'}</td><td><input type="number" min="0" step="1" data-cnx-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('sub.price'))}"></td><td><select data-cnx-per aria-label="${esc(TL('sub.period'))}">${['M', 'Q', 'Y'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('sub.per.' + k))}</option>`).join('')}</select></td><td><b>${x.price ? kc(x.month) : '–'}</b></td></tr>`; }).join('')}</tbody></table><small class="muted">${esc(TL('cnx.note'))}</small>` : `<p class="muted">${esc(TL('cnx.none'))}</p>`}`;
             box.querySelectorAll('[data-cnx-row]').forEach(tr => {
                 const id = String(tr.dataset.cnxRow);
                 const x = rows.find(y => y.r.id === id);
@@ -3085,6 +3085,41 @@ var KXAPP;
                 pi.onchange = () => void store();
                 ps.onchange = () => void store();
             });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: deepen other hubs): CERTIFY – what expires when: nearest expiry / revision / renewal / training per item, days left (⚠ amber < 60 – renewing a document takes time), counts for 60 days and half a year; the document number is never shown */
+    async function kxValidityRows() {
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const all = await runtime.entities.list();
+        const items = all.filter((r) => r.type === 'CERTIFY.ITEM' && !r.archivedAt);
+        return items.map((r) => {
+            const dl = (r.data?.deadlines || []).filter((d) => /EXPIRY|REVISION|RENEWAL|TRAINING_REFRESH/.test(String(d.kind)) && d.dueAt && !d.doneAt && !d.completedAt).map((d) => ({ t: Date.parse(d.dueAt), kind: String(d.kind) })).filter((x) => x.t > 0).sort((x, y) => x.t - y.t);
+            const next = dl.find((x) => x.t >= day0) || dl[dl.length - 1] || null;
+            return { r, next, days: next ? Math.round((next.t - day0) / D) : null };
+        }).sort((a, b) => (a.days === null ? 9e9 : a.days) - (b.days === null ? 9e9 : b.days));
+    }
+    function kxValiditySweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.CERTIFY')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-cvlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.cvlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const KL = (k) => TL('cvl.dl.' + k) !== 'cvl.dl.' + k ? TL('cvl.dl.' + k) : k;
+        const TK = (k) => TL('cvl.k.' + k) !== 'cvl.k.' + k ? TL('cvl.k.' + k) : k;
+        const draw = async () => {
+            const rows = await kxValidityRows();
+            const s60 = rows.filter((x) => x.days !== null && x.days >= 0 && x.days < 60).length, s180 = rows.filter((x) => x.days !== null && x.days >= 0 && x.days < 183).length, over = rows.filter((x) => x.days !== null && x.days < 0).length;
+            box.innerHTML = `<summary>🪪 ${esc(TL('cvl.title'))}</summary>${rows.length ? `<div class="kx-cmp-out"><div>${s60 ? `<span class="kx-warn">⚠ ${esc(TL('cvl.s60').replace('{n}', String(s60)))}</span> · ` : ''}${esc(TL('cvl.s180').replace('{n}', String(s180)))}${over ? ` · <span class="kx-warn">⚠ ${esc(TL('cvl.over').replace('{n}', String(over)))}</span>` : ''}</div>${rows.some((x) => x.days === null) ? `<small class="muted">${esc(TL('cvl.noDate'))}</small>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('cvl.item'))}</th><th>${esc(TL('cvl.left'))}</th><th>${esc(TL('cvl.next'))}</th><th>${esc(TL('cvl.kind'))}</th></tr></thead><tbody>${rows.map((x) => `<tr><td><b>${esc(String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, ''))}</b>${x.r.data?.issuer ? `<br><small class="muted">${esc(x.r.data.issuer)}</small>` : ''}</td><td>${x.days === null ? `<span class="muted">${esc(TL('wc.unknown'))}</span>` : x.days < 0 ? `<span class="kx-warn">⚠ ${esc(TL('cvl.expired'))}</span>` : x.days < 60 ? `<span class="kx-warn">⚠ ${x.days} ${esc(kxDaysWord(x.days))}</span>` : `<span class="kx-ok">✓ ${x.days} ${esc(kxDaysWord(x.days))}</span>`}</td><td>${x.next ? `${esc(KL(x.next.kind))}<br><small>${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}</small>` : '<span class="muted">–</span>'}</td><td>${esc(TK(String(x.r.data?.kind || 'OTHER')))}</td></tr>`).join('')}</tbody></table><small class="muted">${esc(TL('cvl.note'))}</small>` : `<p class="muted">${esc(TL('cvl.none'))}</p>`}`;
         };
         void draw();
     }
@@ -3292,6 +3327,9 @@ var KXAPP;
         }
         catch { } try {
             kxContractSweep();
+        }
+        catch { } try {
+            kxValiditySweep();
         }
         catch { } try {
             kxHubxHelpSweep();
@@ -15089,6 +15127,16 @@ var KXAPP;
             }
             catch { }
         }
+        try {
+            const vr = await kxValidityRows();
+            for (const x of vr) {
+                if (x.days === null || x.days >= 60)
+                    continue;
+                const nm = String(x.r.data?.name || x.r.title || '').replace(/^DEMO\s*·\s*/, '');
+                alerts.push(`- 🪪 ${nm}: ${x.days < 0 ? TL('cvl.expired') : TL('cvl.dl.' + x.next.kind) + ' ' + TL('snap.inDays').replace('{n}', String(x.days)) + ' ' + kxDaysWord(x.days)} (${new Date(x.next.t).toLocaleDateString('cs-CZ')}) ⚠`);
+            }
+        }
+        catch { }
         out.push(`## ⚠ ${TL('snap.alerts')}`, ...(alerts.length ? alerts : [`- ${TL('snap.nothing')}`]), '');
         if (!child) {
             const pay = inR(day0, day0 + 7 * D).filter(x => money(x));
