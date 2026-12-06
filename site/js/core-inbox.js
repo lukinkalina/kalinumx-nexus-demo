@@ -98,10 +98,21 @@ var KXInbox;
             const C = { actorId: ctx.actorId, appCode: 'APP.KX.NEXUS', deviceId: ctx.deviceId, permissions: [], confirmed: true };
             if (draftId) {
                 const r = await core.entities.get(draftId).catch(() => null);
-                if (r && r.type === T && r.data.status === 'NEW' && r.data.ownerUserId === ctx.actorId)
-                    return core.entities.save({ ...r, data: { ...r.data, title: t, text: JSON.stringify(values, null, 1), target: { hub, actionCode: null, payload: { form, values } } }, expectedRevision: r.revision }, C);
+                if (r && r.type === T && r.data.status === 'NEW' && r.data.ownerUserId === ctx.actorId) {
+                    const res = await core.entities.save({ ...r, data: { ...r.data, title: t, text: JSON.stringify(values, null, 1), target: { hub, actionCode: null, payload: { form, values } } }, expectedRevision: r.revision }, C);
+                    try {
+                        globalThis.dispatchEvent?.(new CustomEvent('kx:inbox-changed'));
+                    }
+                    catch { }
+                    return res;
+                }
             }
-            return IB.add({ source: 'DRAFT', reason: 'DRAFT', title: t, text: JSON.stringify(values, null, 1), target: { hub, actionCode: null, payload: { form, values } } }, C);
+            const res = await IB.add({ source: 'DRAFT', reason: 'DRAFT', title: t, text: JSON.stringify(values, null, 1), target: { hub, actionCode: null, payload: { form, values } } }, C);
+            try {
+                globalThis.dispatchEvent?.(new CustomEvent('kx:inbox-changed'));
+            }
+            catch { }
+            return res;
         } };
     /* N2.4y: LEAVE GUARD across the whole NEXUS – a form that disappears (another hub / section, inspector closed, re-render)
        with unsaved user input is saved as a draft (labels + values) – nothing lost. Values are readable from the detached nodes.

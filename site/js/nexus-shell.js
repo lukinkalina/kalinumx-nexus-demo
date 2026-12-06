@@ -10347,6 +10347,13 @@ var KXAPP;
             toast(String(e?.message || e));
         } });
     }
+    /* N2.6b+ (found by the strict suite on a slow machine): a draft saved in the background after the inbox window was already open did not show until the window was reopened – the open window now refreshes itself */
+    {
+        let __kxIbT = 0;
+        window.addEventListener('kx:inbox-changed', () => { if (__kxIbT)
+            clearTimeout(__kxIbT); __kxIbT = setTimeout(() => { __kxIbT = 0; const w = document.querySelector('[data-inbox-modal]')?.closest('.modal-wrap.open'); if (w)
+            void inboxModal(); }, 120); });
+    }
     async function inboxModal() {
         const IB = runtime.inbox;
         if (!IB)
