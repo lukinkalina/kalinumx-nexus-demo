@@ -3231,6 +3231,134 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): SHIPPING – what is on the way: parcels grouped by what to do (pick up / send / return / waiting for delivery), next deadline with days left (⚠ amber: pick-up ≤ 3 days, anything ≤ 2 days or overdue), tracking link to the carrier page (only carriers with a verified URL format), postage per parcel → Finance once (company SHIPPING, family OTHER) */
+    function kxShipSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.SHIPPING')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-spxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.spxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SHIPPING', permissions: ['SHIPPING.PARCEL.EDIT'] });
+        /* verified tracking URL formats ('@' = number); DPD and Balíkovna have no verified format → number only */
+        const TRK = [[/zasilkovn|packeta/, 'https://tracking.packeta.com/cs/tracking/search?id=@'], [/ppl/, 'https://www.ppl.cz/main2.aspx?cls=Package&idSearch=@'], [/gls/, 'https://gls-group.eu/CZ/cs/sledovani-zasilek?match=@'], [/\bups\b/, 'https://www.ups.com/track?loc=cs_CZ&tracknum=@'], [/dhl/, 'https://www.dhl.cz/cs/express/sledovani_zasilek.html?brand=DHL&AWB=@'], [/geis/, 'https://www.geis-group.cz/cs/sledovani-zasilky?p=@'], [/zaslat/, 'https://www.zaslat.cz/sledovani-zasilek/@/'], [/intime/, 'https://trace.intime.cz/index.php?action=vSearch&orderNumber=@'], [/ceska posta|^posta\b|\bcp\b|postaonline/, 'https://www.postaonline.cz/trackandtrace/-/zasilka/cislo?parcelNumbers=@']];
+        const trackUrl = (carrier, num) => { const c = String(carrier || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); const n = String(num || '').replace(/\s+/g, ''); if (!c || !n || /balikovna|dpd/.test(c))
+            return ''; const hit = TRK.find(([re]) => re.test(c)); return hit ? hit[1].replace('@', encodeURIComponent(n)) : ''; };
+        const GR = [['PICK', '📥'], ['RET', '↩'], ['SEND', '📤'], ['WAIT', '🚚'], ['DONE', '✓']];
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'SHIPPING.PARCEL' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const costs = new Map(all.filter((r) => r.type === 'SPX.COST').map((r) => [String(r.data?.parcelId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = items.map((r) => {
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt && !d.doneAt && !d.completedAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: Date.parse(String(d.dueAt).slice(0, 10) + 'T12:00:00') })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const next = open[0] || null;
+                const pick = open.find((x) => x.kind === 'PICKUP');
+                const dir = String(r.data?.kind || '');
+                const grp = !open.length ? 'DONE' : pick ? 'PICK' : open.some((x) => x.kind === 'RETURN_BY') || dir === 'RETURN' ? 'RET' : open.some((x) => x.kind === 'SEND_BY') || dir === 'OUTGOING' ? 'SEND' : 'WAIT';
+                const focus = grp === 'PICK' ? pick : next;
+                const dd = focus ? Math.round((new Date(new Date(focus.t).toDateString()).getTime() - day0) / D) : null;
+                const c = costs.get(r.id);
+                return { r, grp, focus, dd, area: areaOf(r), cost: +(c?.data?.cost || 0), fin: !!c?.data?.finAt, costEnt: c || null };
+            });
+            const ord = (g) => GR.findIndex(([k]) => k === g);
+            rows.sort((a, b) => ord(a.grp) - ord(b.grp) || (a.dd ?? 9e9) - (b.dd ?? 9e9));
+            const cnt = (g) => rows.filter(x => x.grp === g).length;
+            const ym = new Date().toISOString().slice(0, 7);
+            const mon = (k) => rows.filter(x => x.area === k && x.cost > 0 && String(x.costEnt?.data?.date || '').startsWith(ym)).reduce((s, x) => s + x.cost, 0);
+            const AR = [['F', '🏢 ' + TL('snap.company')], ['R', '👪 ' + TL('snap.family')], ['M', '👤 ' + TL('snap.mine')]];
+            const urgent = rows.filter(x => x.grp !== 'DONE' && x.dd !== null && (x.dd < 0 || (x.grp === 'PICK' ? x.dd <= 3 : x.dd <= 2))).length;
+            const left = (x) => { if (x.dd === null)
+                return '<span class="muted">–</span>'; const w = `${Math.abs(x.dd)} ${esc(kxDaysWord(Math.abs(x.dd)))}`; if (x.dd < 0)
+                return `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w))}</span>`; if (x.dd === 0)
+                return `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>`; return (x.grp === 'PICK' ? x.dd <= 3 : x.dd <= 2) ? `<span class="kx-warn">⚠ ${w}</span>` : `<span class="kx-ok">✓ ${w}</span>`; };
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            box.innerHTML = `<summary>📦 ${esc(TL('spx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${GR.filter(([k]) => k !== 'DONE').map(([k, i]) => `${i} ${esc(TL('spx.g.' + k))}: <b>${cnt(k)}</b>`).join(' · ')}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('spx.urgent').replace('{n}', String(urgent)))}</span></div>` : ''}${AR.some(([k]) => mon(k) > 0) ? `<div>💰 ${esc(TL('spx.month'))}: ${AR.filter(([k]) => mon(k) > 0).map(([k, l]) => `${esc(l)} <b>${kc(mon(k))}</b>`).join(' · ')}</div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('spx.name'))}</th><th>${esc(TL('spx.left'))}</th><th>${esc(TL('spx.what'))}</th><th>${esc(TL('spx.track'))}</th><th>${esc(TL('spx.cost'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="6">${i} <b>${esc(TL('spx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.grp === g).map(x => {
+                const tr = String(x.r.data?.tracking || '');
+                const car = String(x.r.data?.carrier || '');
+                const url = trackUrl(car, tr);
+                return `<tr data-spx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.party ? `<br><small class="muted">${esc(x.r.data.party)}</small>` : ''}</td><td>${left(x)}</td><td>${x.focus ? `${esc(TL('spx.k.' + x.focus.kind))}<br><small>${esc(new Date(x.focus.t).toLocaleDateString('cs-CZ'))}</small>` : `<span class="muted">${esc(TL('spx.noDl'))}</span>`}</td><td>${car ? esc(car) : '<span class="muted">–</span>'}${tr ? `<br><small>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-spx-link title="${esc(TL('spx.linkHelp'))}">🔎 ${esc(TL('spx.follow'))}</a> ` : ''}<span class="muted">${esc(tr)}</span></small>` : ''}</td>
+              <td><input type="number" min="0" step="1" data-spx-cost value="${x.cost || ''}" placeholder="0" aria-label="${esc(TL('spx.cost'))}" title="${esc(TL('spx.costHelp'))}" ${x.fin ? 'disabled' : ''}>${x.fin ? `<br><small class="kx-ok">✓ ${esc(TL('spx.inFin'))}</small>` : x.cost > 0 ? `<br><button type="button" class="btn ghost compact" data-spx-fin title="${esc(TL('spx.finHelp'))}">💰 ${esc(TL('spx.toFin'))}</button>` : ''}</td>
+              <td>${x.focus ? `<button type="button" class="btn ghost compact" data-spx-done title="${esc(TL('spx.doneHelp.' + x.grp))}">✓ ${esc(TL('spx.done.' + x.grp))}</button>` : ''}</td></tr>`;
+            }).join('')).join('')}</tbody></table><small class="muted">${esc(TL('spx.note'))}</small>` : `<p class="muted">${esc(TL('spx.none'))}</p>`}`;
+            box.querySelectorAll('[data-spx-row]').forEach(tr => {
+                const id = String(tr.dataset.spxRow);
+                const x = rows.find(y => y.r.id === id);
+                const saveCost = async (data) => { const cur = await runtime.entities.get('SPX.COST.' + id).catch(() => null); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, ...data } } : { id: 'SPX.COST.' + id, type: 'SPX.COST', ownerApp: 'APP.KX.SHIPPING', schema: 'KX.SPX.COST/1', spaceIds: x.r.spaceIds || [], data: { parcelId: id, cost: 0, ...data } }, SC()); };
+                const ci = tr.querySelector('[data-spx-cost]');
+                if (ci)
+                    ci.onchange = async () => { const cost = Math.max(0, parseFloat(String(ci.value).replace(',', '.')) || 0); try {
+                        await saveCost({ cost, date: new Date().toISOString().slice(0, 10) });
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+                const fb = tr.querySelector('[data-spx-fin]');
+                if (fb)
+                    fb.onclick = async () => {
+                        fb.setAttribute('disabled', '');
+                        try {
+                            const cur = await runtime.entities.get('SPX.COST.' + id).catch(() => null);
+                            if (cur?.data?.finAt) {
+                                void draw();
+                                return;
+                            }
+                            const cost = +(cur?.data?.cost || 0);
+                            if (!(cost > 0)) {
+                                toast(TL('spx.costNeed'));
+                                void draw();
+                                return;
+                            }
+                            const sp = x.r.spaceIds || [];
+                            const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                            const all2 = await runtime.memberships.listSpaces();
+                            const company = x.area === 'F';
+                            const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                            const date = String(cur?.data?.date || new Date().toISOString().slice(0, 10));
+                            await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date, amount: cost, currency: 'CZK', category: company ? 'SHIPPING' : 'OTHER', counterparty: String(x.r.data?.carrier || '') || TL('spx.postage'), note: `${TL('spx.postage')}: ${nm(x.r)}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            await saveCost({ finAt: new Date().toISOString() });
+                            toast(TL('spx.finDone'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+                const db = tr.querySelector('[data-spx-done]');
+                if (db)
+                    db.onclick = async () => { if (!x.focus)
+                        return; db.setAttribute('disabled', ''); try { /* picked up = also delivered: close open delivery deadlines too */
+                        const ids = [x.focus.id];
+                        if (x.grp === 'PICK') {
+                            const r0 = await runtime.entities.get(id);
+                            for (const d of (r0?.data?.deadlines || []))
+                                if (d.kind === 'DELIVERY' && d.dueAt && !d.doneAt && !d.completedAt && !d.intervalDays)
+                                    ids.push(String(d.id));
+                        }
+                        for (const did of ids) {
+                            const r = await runtime.entities.get(id);
+                            await runtime.actions.invoke('ACTION.SHIPPING.DEADLINE.COMPLETE', { id, expectedRevision: r.revision, deadlineId: did }, SC());
+                        }
+                        toast(TL('spx.doneToast'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3441,6 +3569,9 @@ var KXAPP;
         }
         catch { } try {
             kxMaintSweep();
+        }
+        catch { } try {
+            kxShipSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
