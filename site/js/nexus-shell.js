@@ -3366,6 +3366,125 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): RENTAL – who has what: grouped (to return / lent out / renting out / renting), how long it is away, next deadline with days left (⚠ overdue or ≤ 3 days), ✓ returned, 📨 reminder text for lent things, rent price per item → monthly income / cost and 💰 payment → Finance (completes the payment deadline) */
+    function kxRentalSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.RENTAL')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-rlxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.rlxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const PER = { M: 1, Y: 12 };
+        const RC = () => ({ ...lyCtx(), appCode: 'APP.KX.RENTAL', permissions: ['RENTAL.ITEM.EDIT'] });
+        const GR = [['BORROWED', '↩'], ['LENT_TO', '🤝'], ['RENTING_OUT', '💼'], ['RENTING', '🔑'], ['BACK', '✓']];
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'RENTAL.ITEM' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const prices = new Map(all.filter((r) => r.type === 'RLX.PRICE').map((r) => [String(r.data?.itemId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+            const rows = items.map((r) => {
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt && !d.doneAt && !d.completedAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: Date.parse(String(d.dueAt).slice(0, 10) + 'T12:00:00') })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const kind0 = String(r.data?.kind || 'LENT_TO');
+                const retDone = (r.data?.deadlines || []).some((d) => d.kind === 'RETURN' && (d.lastDoneAt || d.doneAt || d.completedAt));
+                const kind = (kind0 === 'LENT_TO' || kind0 === 'BORROWED') && retDone && !open.some((x) => x.kind === 'RETURN') ? 'BACK' : kind0;
+                const p = prices.get(r.id);
+                const price = +(p?.data?.price || 0), per = String(p?.data?.period || 'M');
+                const since = r.data?.since ? Date.parse(String(r.data.since).slice(0, 10) + 'T12:00:00') : NaN;
+                return { r, kind, kind0, open, next: open[0] || null, ret: open.find((x) => x.kind === 'RETURN') || null, pay: open.find((x) => x.kind === 'PAYMENT') || null, price, per, month: PER[per] ? price / PER[per] : 0, away: Number.isFinite(since) ? Math.max(0, -dd(since)) : null, area: areaOf(r) };
+            });
+            const ord = (k) => { const i = GR.findIndex(([g]) => g === k); return i < 0 ? 9 : i; };
+            rows.sort((a, b) => ord(a.kind) - ord(b.kind) || (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15));
+            const cnt = (k) => rows.filter(x => x.kind === k).length;
+            const inc = rows.filter(x => x.kind === 'RENTING_OUT').reduce((s, x) => s + x.month, 0), cost = rows.filter(x => x.kind === 'RENTING').reduce((s, x) => s + x.month, 0);
+            const warn = (x) => x.kind !== 'BACK' && x.next && dd(x.next.t) <= 3;
+            const urgent = rows.filter(warn).length;
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const left = (x) => {
+                if (!x.next)
+                    return '<span class="muted">–</span>';
+                const n = dd(x.next.t);
+                const w = `${Math.abs(n)} ${esc(kxDaysWord(Math.abs(n)))}`;
+                const head = `${esc(TL('rlx.k.' + x.next.kind))} · ${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}<br>`;
+                return head + (n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w))}</span>` : n === 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>` : n <= 3 ? `<span class="kx-warn">⚠ ${esc(TL('rlx.in').replace('{n}', w))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w))}</span>`);
+            };
+            const rent = (k) => k === 'RENTING_OUT' || k === 'RENTING';
+            box.innerHTML = `<summary>🤝 ${esc(TL('rlx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${GR.filter(([k]) => k !== 'BACK' && cnt(k)).map(([k, i]) => `${i} ${esc(TL('rlx.g.' + k))}: <b>${cnt(k)}</b>`).join(' · ')}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('spx.urgent').replace('{n}', String(urgent)))}</span></div>` : ''}${inc || cost ? `<div>💰 ${inc ? `${esc(TL('rlx.inc'))}: <b>${kc(inc)}</b>/${esc(TL('sub.month'))}` : ''}${inc && cost ? ' · ' : ''}${cost ? `${esc(TL('rlx.cost'))}: <b>${kc(cost)}</b>/${esc(TL('sub.month'))}` : ''}</div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('rlx.name'))}</th><th>${esc(TL('rlx.away'))}</th><th>${esc(TL('rlx.next'))}</th><th>${esc(TL('rlx.price'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="5">${i} <b>${esc(TL('rlx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.kind === g).map(x => `<tr data-rlx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.party ? `<br><small class="muted">${esc(TL('rlx.party.' + x.kind0))}: ${esc(x.r.data.party)}</small>` : ''}</td>
+            <td>${x.away === null || g === 'BACK' ? '<span class="muted">–</span>' : `${x.away} ${esc(kxDaysWord(x.away))}`}</td><td>${left(x)}</td>
+            <td>${rent(g) ? `<input type="number" min="0" step="1" data-rlx-price value="${x.price || ''}" placeholder="0" aria-label="${esc(TL('rlx.price'))}" title="${esc(TL('rlx.priceHelp'))}"> <select data-rlx-per aria-label="${esc(TL('sub.period'))}" title="${esc(TL('rlx.perHelp'))}">${['M', 'Y', 'ONCE'].map(k => `<option value="${k}" ${x.per === k ? 'selected' : ''}>${esc(TL('rlx.per.' + k))}</option>`).join('')}</select>` : '<span class="muted">–</span>'}</td>
+            <td><div class="kx-rlx-act">${x.ret ? `<button type="button" class="btn ghost compact" data-rlx-ret title="${esc(TL('rlx.retHelp.' + g))}">✓ ${esc(TL('rlx.ret'))}</button>` : ''}${g === 'LENT_TO' && x.r.data?.party ? `<button type="button" class="btn ghost compact" data-rlx-remind title="${esc(TL('rlx.remindHelp'))}">📨 ${esc(TL('rlx.remind'))}</button>` : ''}${rent(g) && x.price > 0 ? `<button type="button" class="btn ghost compact" data-rlx-pay title="${esc(TL('rlx.payHelp.' + g))}">💰 ${esc(TL('rlx.pay.' + g))}</button>` : ''}</div></td></tr>`).join('')).join('')}</tbody></table><small class="muted">${esc(TL('rlx.note'))}</small>` : `<p class="muted">${esc(TL('rlx.none'))}</p>`}`;
+            box.querySelectorAll('[data-rlx-row]').forEach(tr => {
+                const id = String(tr.dataset.rlxRow);
+                const x = rows.find(y => y.r.id === id);
+                const complete = async (did) => { const r = await runtime.entities.get(id); await runtime.actions.invoke('ACTION.RENTAL.DEADLINE.COMPLETE', { id, expectedRevision: r.revision, deadlineId: did }, RC()); };
+                const pi = tr.querySelector('[data-rlx-price]'), ps = tr.querySelector('[data-rlx-per]');
+                if (pi && ps) {
+                    const store = async () => { const price = Math.max(0, parseFloat(String(pi.value).replace(',', '.')) || 0); const cur = await runtime.entities.get('RLX.PRICE.' + id).catch(() => null); try {
+                        await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, price, period: ps.value } } : { id: 'RLX.PRICE.' + id, type: 'RLX.PRICE', ownerApp: 'APP.KX.RENTAL', schema: 'KX.RLX.PRICE/1', spaceIds: x.r.spaceIds || [], data: { itemId: id, price, period: ps.value } }, RC());
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+                    pi.onchange = () => void store();
+                    ps.onchange = () => void store();
+                }
+                const rb = tr.querySelector('[data-rlx-ret]');
+                if (rb)
+                    rb.onclick = async () => { if (!x.ret)
+                        return; rb.setAttribute('disabled', ''); try {
+                        await complete(x.ret.id);
+                        toast(TL('rlx.retDone'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+                const mb = tr.querySelector('[data-rlx-remind]');
+                if (mb)
+                    mb.onclick = async () => { const txt = TL('rlx.remindText').replace('{p}', String(x.r.data?.party || '')).replace('{n}', nm(x.r)).replace('{d}', x.ret ? new Date(x.ret.t).toLocaleDateString('cs-CZ') : TL('rlx.soon')); try {
+                        await navigator.clipboard.writeText(txt);
+                        toast(TL('rlx.copied'));
+                    }
+                    catch {
+                        toast(txt);
+                    } };
+                const pb = tr.querySelector('[data-rlx-pay]');
+                if (pb)
+                    pb.onclick = async () => {
+                        const income = x.kind === 'RENTING_OUT'; /* native confirm: an overlay outside the inspector would count as an outside click and close the hub */
+                        if (!confirm(TL('rlx.payT') + '\n' + TL(income ? 'rlx.payQin' : 'rlx.payQout').replace('{a}', kc(x.price)).replace('{n}', nm(x.r))))
+                            return;
+                        pb.setAttribute('disabled', '');
+                        try {
+                            const sp = x.r.spaceIds || [];
+                            const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                            const all2 = await runtime.memberships.listSpaces();
+                            const company = x.area === 'F';
+                            const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                            await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: income ? 'INCOME' : 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount: x.price, currency: 'CZK', category: income ? 'OTHER_INCOME' : company ? 'RENT' : 'OTHER', counterparty: String(x.r.data?.party || '') || nm(x.r), note: `${TL('rlx.finNote')}: ${nm(x.r)}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            if (x.pay)
+                                await complete(x.pay.id);
+                            toast(TL('rlx.payDone'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3579,6 +3698,9 @@ var KXAPP;
         }
         catch { } try {
             kxShipSweep();
+        }
+        catch { } try {
+            kxRentalSweep();
         }
         catch { } try {
             kxHubxHelpSweep();

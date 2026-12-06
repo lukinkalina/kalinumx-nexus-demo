@@ -2408,3 +2408,9 @@ html[data-kx-scheme="light"] body [data-spxlist] table :is(tr,td){background:#ff
 @media (max-width:760px){.ag-prow.ag-prow-done{grid-template-columns:22px minmax(0,1fr) auto auto !important}.ag-selbar{gap:4px}}
 html body .ag-selbar button.btn[disabled]{opacity:.4 !important;filter:saturate(.3);cursor:not-allowed}
 @media (max-width:760px){html body .content [data-ag-plan] .ag-prow:not(.ag-prow-done) > button[data-ag-done]{grid-column:2 / -1 !important;justify-self:end}}
+/* N2.6b+ RENTAL – kdo má co */
+[data-rlxlist] input[data-rlx-price]{width:80px}[data-rlxlist] select[data-rlx-per]{min-width:96px}[data-rlxlist] .kx-rlx-act{display:flex;flex-wrap:wrap;gap:4px}
+[data-rlxlist] tr.kx-spx-grp td{background:color-mix(in srgb,var(--kx-t1,#d6b25e) 12%,transparent) !important;font-size:.95em;padding-top:8px}
+html body [data-rlxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-rlxlist] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-rlxlist] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-rlxlist] .kx-warn{color:#8f4f00}
+@media (max-width:760px){[data-rlxlist] table{display:block;max-width:100%;overflow-x:auto}[data-rlxlist] table :is(td,th){white-space:nowrap}[data-rlxlist] table td:first-child{white-space:normal;min-width:120px}[data-rlxlist] tr.kx-spx-grp td{white-space:normal}}
+html[data-kx-scheme="light"] body [data-rlxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-rlxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-rlxlist] tr.kx-spx-grp td{background:#eef0f3 !important}
