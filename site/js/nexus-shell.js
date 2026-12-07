@@ -3984,6 +3984,121 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): STOCK – what is running out: grouped (out / reorder / ok) from amount vs minimum, ± movements (take out / put in) that update the amount and keep a log, ↶ undo last movement, unit price → stock value per area, 🛒 order → creates a request in Purchase (supplier, quantity × price) */
+    function kxStockSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.STOCK')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-stxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.stxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+        const num = (s) => { const m = String(s || '').replace(/\s(?=\d)/g, '').match(/-?\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(',', '.')) : NaN; };
+        const unitOf = (s) => String(s || '').replace(/^[\s\d.,-]+/, '').trim();
+        const fmtN = (n) => (Math.round(n * 100) / 100).toLocaleString('cs-CZ');
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.STOCK', permissions: ['STOCK.ITEM.EDIT'] });
+        const GR = [['OUT', '📭'], ['LOW', '⚠'], ['OK', '✓'], ['NA', '·']];
+        let Q = Promise.resolve();
+        const draw = async () => {
+            if (!box.isConnected)
+                return;
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'STOCK.ITEM' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const info = new Map(all.filter((r) => r.type === 'STX.INFO').map((r) => [String(r.data?.itemId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = items.map((r) => {
+                const a = num(r.data?.amount), mn = num(r.data?.minimum);
+                const unit = unitOf(r.data?.amount) || unitOf(r.data?.minimum);
+                const i = info.get(r.id);
+                const price = +(i?.data?.price || 0), reorder = +(i?.data?.reorder || 0);
+                const log = Array.isArray(i?.data?.log) ? i.data.log : [];
+                const grp = !Number.isFinite(a) ? 'NA' : a <= 0 ? 'OUT' : Number.isFinite(mn) && a <= mn ? 'LOW' : 'OK';
+                return { r, a, mn, unit, price, reorder, log, grp, value: Number.isFinite(a) && a > 0 ? a * price : 0, area: areaOf(r), ordered: i?.data?.orderedAt || null };
+            });
+            const ord = (g) => GR.findIndex(([k]) => k === g);
+            rows.sort((a, b) => ord(a.grp) - ord(b.grp) || String(a.r.data?.name || '').localeCompare(String(b.r.data?.name || ''), 'cs'));
+            const cnt = (g) => rows.filter(x => x.grp === g).length;
+            const AR = [['F', '🏢 ' + TL('snap.company')], ['R', '👪 ' + TL('snap.family')], ['M', '👤 ' + TL('snap.mine')]];
+            const val = (k) => rows.filter(x => x.area === k).reduce((s, x) => s + x.value, 0);
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const amt = (x) => Number.isFinite(x.a) ? `${fmtN(x.a)}${x.unit ? ' ' + x.unit : ''}` : String(x.r.data?.amount || '–');
+            box.innerHTML = `<summary>📦 ${esc(TL('stx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${GR.filter(([k]) => cnt(k)).map(([k, i]) => `${i} ${esc(TL('stx.g.' + k))}: <b>${cnt(k)}</b>`).join(' · ')}</div>${AR.some(([k]) => val(k) > 0) ? `<div>💰 ${esc(TL('stx.value'))}: ${AR.filter(([k]) => val(k) > 0).map(([k, l]) => `${esc(l)} <b>${kc(val(k))}</b>`).join(' · ')}</div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('stx.name'))}</th><th>${esc(TL('stx.have'))}</th><th>${esc(TL('stx.move'))}</th><th>${esc(TL('stx.price'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="5">${i} <b>${esc(TL('stx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.grp === g).map(x => `<tr data-stx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.place || x.r.data?.supplier ? `<br><small class="muted">${esc([x.r.data?.place, x.r.data?.supplier].filter(Boolean).join(' · '))}</small>` : ''}</td>
+            <td><b class="${g === 'OUT' || g === 'LOW' ? 'kx-warn' : g === 'OK' ? 'kx-ok' : ''}">${g === 'OUT' || g === 'LOW' ? '⚠ ' : ''}${esc(amt(x))}</b>${Number.isFinite(x.mn) ? `<br><small class="muted">${esc(TL('stx.min').replace('{n}', fmtN(x.mn) + (x.unit ? ' ' + x.unit : '')))}</small>` : ''}</td>
+            <td><div class="kx-srx-money"><input type="number" min="0" step="any" data-stx-q placeholder="${esc(TL('stx.qPh'))}" aria-label="${esc(TL('stx.qPh'))}" title="${esc(TL('stx.qHelp'))}"><button type="button" class="btn ghost compact" data-stx-mv="-1" title="${esc(TL('stx.outHelp'))}">− ${esc(TL('stx.out'))}</button><button type="button" class="btn ghost compact" data-stx-mv="1" title="${esc(TL('stx.inHelp'))}">+ ${esc(TL('stx.in'))}</button>${x.log.length ? `<button type="button" class="btn ghost compact" data-stx-undo title="${esc(TL('stx.undoHelp'))}">↶</button>` : ''}</div>${x.log.length ? `<small class="muted">${esc(TL('pjx.last'))}: ${x.log.slice(-1).map((e) => `${new Date(String(e.date) + 'T12:00:00').toLocaleDateString('cs-CZ')} ${e.delta > 0 ? '+' : '−'}${fmtN(Math.abs(+e.delta))}${x.unit ? ' ' + x.unit : ''}`).join('')}</small>` : ''}</td>
+            <td><div class="kx-srx-money"><label>${esc(TL('stx.unitPrice'))} <input type="number" min="0" step="any" data-stx-set="price" value="${x.price || ''}" placeholder="0" title="${esc(TL('stx.priceHelp'))}"></label><label>${esc(TL('stx.reorder'))} <input type="number" min="0" step="any" data-stx-set="reorder" value="${x.reorder || ''}" placeholder="0" title="${esc(TL('stx.reorderHelp'))}"></label></div>${x.value ? `<small class="muted">${esc(TL('stx.worth'))} ${kc(x.value)}</small>` : ''}</td>
+            <td><div class="kx-rlx-act">${g === 'OUT' || g === 'LOW' ? x.ordered ? `<small class="kx-ok">✓ ${esc(TL('stx.ordered').replace('{d}', new Date(x.ordered).toLocaleDateString('cs-CZ')))}</small>` : `<button type="button" class="btn ghost compact" data-stx-order title="${esc(TL('stx.orderHelp'))}">🛒 ${esc(TL('stx.order'))}</button>` : ''}</div></td></tr>`).join('')).join('')}</tbody></table><small class="muted">${esc(TL('stx.note'))}</small>` : `<p class="muted">${esc(TL('stx.none'))}</p>`}`;
+            box.querySelectorAll('[data-stx-row]').forEach(tr => {
+                const id = String(tr.dataset.stxRow);
+                const x = rows.find(y => y.r.id === id);
+                let t = 0;
+                const redraw = () => { clearTimeout(t); t = setTimeout(() => void draw(), 250); };
+                const saveI = (f) => { Q = Q.then(async () => { const cur = await runtime.entities.get('STX.INFO.' + id).catch(() => null); const d0 = cur?.data || { itemId: id, price: 0, reorder: 0, log: [] }; const d1 = f({ ...d0, log: [...(d0.log || [])] }); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: d1 } : { id: 'STX.INFO.' + id, type: 'STX.INFO', ownerApp: 'APP.KX.STOCK', schema: 'KX.STX.INFO/1', spaceIds: x.r.spaceIds || [], data: d1 }, SC()); }).catch((er) => toast(String(er?.message || er))); return Q; };
+                const setAmount = async (n) => { const r = await runtime.entities.get(id); await runtime.actions.invoke('ACTION.STOCK.ITEM.UPDATE', { id, expectedRevision: r.revision, amount: `${fmtN(n).replace(/\s/g, '')}${x.unit ? ' ' + x.unit : ''}` }, SC()); };
+                tr.querySelectorAll('[data-stx-set]').forEach(inp => inp.onchange = () => { const v = Math.max(0, parseFloat(String(inp.value).replace(',', '.')) || 0); void saveI(d => ({ ...d, [String(inp.dataset.stxSet)]: v })).then(redraw); });
+                tr.querySelectorAll('[data-stx-mv]').forEach(b => b.onclick = async () => {
+                    const q = Math.max(0, parseFloat(String(tr.querySelector('[data-stx-q]').value).replace(',', '.')) || 0);
+                    if (!(q > 0)) {
+                        toast(TL('stx.needQ'));
+                        return;
+                    }
+                    const sign = Number(b.dataset.stxMv);
+                    const base = Number.isFinite(x.a) ? x.a : 0;
+                    const next = base + sign * q;
+                    if (next < 0 && !confirm(TL('stx.negQ').replace('{n}', fmtN(base) + (x.unit ? ' ' + x.unit : ''))))
+                        return;
+                    b.setAttribute('disabled', '');
+                    try {
+                        await setAmount(next);
+                        await saveI(d => ({ ...d, log: [...d.log, { date: new Date().toISOString().slice(0, 10), delta: sign * q, before: base }].slice(-200), ...(sign > 0 ? { orderedAt: null } : {}) }));
+                        toast(TL(sign > 0 ? 'stx.inDone' : 'stx.outDone').replace('{n}', fmtN(next) + (x.unit ? ' ' + x.unit : '')));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    }
+                    redraw();
+                });
+                const ub = tr.querySelector('[data-stx-undo]');
+                if (ub)
+                    ub.onclick = async () => { const e = x.log[x.log.length - 1]; if (!e)
+                        return; if (!confirm(TL('stx.undoQ').replace('{n}', fmtN(+e.before) + (x.unit ? ' ' + x.unit : ''))))
+                        return; ub.setAttribute('disabled', ''); try {
+                        await setAmount(+e.before);
+                        await saveI(d => ({ ...d, log: d.log.slice(0, -1) }));
+                        toast(TL('undo.done'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } redraw(); };
+                const ob = tr.querySelector('[data-stx-order]');
+                if (ob)
+                    ob.onclick = async () => {
+                        const q = x.reorder > 0 ? x.reorder : Math.max(1, (Number.isFinite(x.mn) ? x.mn * 2 : 1) - (Number.isFinite(x.a) ? x.a : 0));
+                        const total = Math.round(q * x.price);
+                        if (!confirm(TL('stx.orderQ').replace('{q}', fmtN(q) + (x.unit ? ' ' + x.unit : '')).replace('{n}', nm(x.r)).replace('{s}', String(x.r.data?.supplier || '–')) + (total ? '\n' + TL('stx.orderSum').replace('{a}', kc(total)) : '')))
+                            return;
+                        ob.setAttribute('disabled', '');
+                        try {
+                            await runtime.actions.invoke('ACTION.PURCHASE_ORDER.ORDER.CREATE', { spaceIds: x.r.spaceIds || [], name: `${nm(x.r)} – ${fmtN(q)}${x.unit ? ' ' + x.unit : ''}`.slice(0, 80), supplier: String(x.r.data?.supplier || ''), amount: total ? String(total) : '', currency: 'CZK', status: 'REQUESTED', ordered: new Date().toISOString().slice(0, 10), note: TL('stx.orderNote') }, { ...lyCtx(), appCode: 'APP.KX.PURCHASE', permissions: ['PURCHASE_ORDER.ORDER.EDIT'] });
+                            await saveI(d => ({ ...d, orderedAt: new Date().toISOString() }));
+                            toast(TL('stx.orderDone'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        redraw();
+                    };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -4212,6 +4327,9 @@ var KXAPP;
         }
         catch { } try {
             kxPurchaseSweep();
+        }
+        catch { } try {
+            kxStockSweep();
         }
         catch { } try {
             kxHubxHelpSweep();

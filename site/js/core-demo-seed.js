@@ -195,7 +195,7 @@ var KXDemoSeed;
             'PRINT3D_PRINTER.PRINTER': [{ name: 'Prusa MK4', manufacturer: 'Prusa Research', model: 'MK4', kind: 'FDM', chamber: 'NONE' }, { name: 'Bambu Lab X1C', manufacturer: 'Bambu Lab', model: 'X1 Carbon', kind: 'FDM', chamber: 'PASSIVE' }, { name: 'Creality K1 Max', manufacturer: 'Creality', model: 'K1 Max', kind: 'FDM', chamber: 'PASSIVE' }],
             'PRINT3D_FILAMENT.SPOOL': [{ name: 'PETG černý', material: 'PETG', brand: 'Prusament', color: '#111111', diameter: '1.75', remainingG: '640' }, { name: 'PLA bílé', material: 'PLA', brand: 'Bambu Lab', color: '#f5f5f5', diameter: '1.75', remainingG: '820' }, { name: 'ASA šedé', material: 'ASA', brand: 'Polymaker', color: '#8a8a8a', diameter: '1.75', remainingG: '300' }],
             'PRINT3D_PROJECT.PROJECT': [{ name: 'Držák na nářadí', status: 'READY' }, { name: 'Krabička na elektroniku', status: 'PRINTING' }, { name: 'Náhradní knoflík pračky', status: 'DONE' }],
-            'STOCK.ITEM': [{ kind: 'MATERIAL' }, { kind: 'MATERIAL' }, { kind: 'PACKAGING' }],
+            'STOCK.ITEM': [{ kind: 'MATERIAL', amount: '14 ks', minimum: '10 ks', supplier: 'Drevo Novak' }, { kind: 'MATERIAL', amount: '2 ks', minimum: '5 ks', supplier: 'Plexi Plast Brno' }, { kind: 'PACKAGING', amount: '0 ks', minimum: '50 ks' }],
             'BUILD.SITE': [{ kind: 'GARDEN' }, { kind: 'RECONSTRUCTION' }, { kind: 'ASSEMBLY' }],
             'MAINTENANCE.MACHINE': [{ kind: 'LASER' }, { kind: 'EXHAUST' }, { kind: 'COMPRESSOR' }],
             'DOCUMENTS.DOC': [{ kind: 'PASSPORT', holder: 'Lukáš', number: 'DEMO 12345678', validTo: '+1460' }, { kind: 'DRIVING', holder: 'Helena', number: 'DEMO EA 123456', validTo: '+95' }, { kind: 'MANUAL', holder: 'dílna', validTo: null, _kinds: ['REVISION'] }],
