@@ -3598,6 +3598,147 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): PROJECTS – how the projects are doing: grouped by state, time progress start → end, next deadline (⚠ ≤ 3 days / overdue), hours × rate + costs against budget (⚠ ≥ 90 %, over budget), quick log of hours and costs (cost optionally → Finance), undo of the last entry, state change in place */
+    function kxProjectSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.PROJECTS')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-pjxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.pjxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+        const hh = (x) => (Math.round(x * 10) / 10).toLocaleString('cs-CZ') + ' h';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
+        const PC = () => ({ ...lyCtx(), appCode: 'APP.KX.PROJECTS', permissions: ['PROJECTS.PROJECT.EDIT'] });
+        const ST = ['RUNNING', 'PLAN', 'PAUSED', 'DONE'];
+        const IC = { RUNNING: '▶', PLAN: '🗓', PAUSED: '⏸', DONE: '✓' };
+        let showDone = false;
+        let Q = Promise.resolve();
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'PROJECTS.PROJECT' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const buds = new Map(all.filter((r) => r.type === 'PJX.BUD').map((r) => [String(r.data?.projectId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const ym = new Date().toISOString().slice(0, 7);
+            const rows = items.map((r) => {
+                const st = ST.includes(String(r.data?.state)) ? String(r.data.state) : 'PLAN';
+                const b = buds.get(r.id);
+                const log = Array.isArray(b?.data?.log) ? b.data.log : [];
+                const rate = +(b?.data?.rate || 0), budget = +(b?.data?.budget || 0);
+                const hours = log.reduce((s, e) => s + (+e.hours || 0), 0), cost = log.reduce((s, e) => s + (+e.cost || 0), 0), spent = cost + hours * rate;
+                const s0 = dp(r.data?.start), e0 = dp(r.data?.end);
+                const tp = Number.isFinite(s0) && Number.isFinite(e0) && e0 > s0 ? Math.max(0, Math.min(100, Math.round((Date.now() - s0) / (e0 - s0) * 100))) : null;
+                const next = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ kind: String(d.kind || 'OTHER'), t: dp(d.dueAt) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t)[0] || null;
+                return { r, st, log, rate, budget, hours, cost, spent, pct: budget > 0 ? Math.round(spent / budget * 100) : null, tp, end: e0, next, area: areaOf(r), mH: log.filter(e => String(e.date || '').startsWith(ym)).reduce((s, e) => s + (+e.hours || 0), 0), mC: log.filter(e => String(e.date || '').startsWith(ym)).reduce((s, e) => s + (+e.cost || 0) + (+e.hours || 0) * rate, 0) };
+            });
+            rows.sort((a, b) => ST.indexOf(a.st) - ST.indexOf(b.st) || (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15));
+            const cnt = (s) => rows.filter(x => x.st === s).length;
+            const endWarn = (x) => x.st !== 'DONE' && Number.isFinite(x.end) && dd(x.end) <= 7;
+            const dlWarn = (x) => x.st !== 'DONE' && x.next && dd(x.next.t) <= 3;
+            const budWarn = (x) => x.pct !== null && x.pct >= 90;
+            const urgent = rows.filter(x => x.st !== 'DONE' && (endWarn(x) || dlWarn(x) || budWarn(x))).length;
+            const mH = rows.reduce((s, x) => s + x.mH, 0), mC = rows.reduce((s, x) => s + x.mC, 0);
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const bar = (p, warn) => `<span class="kx-pjx-bar${warn ? ' warn' : ''}"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
+            const timeCell = (x) => { if (x.tp === null)
+                return `<span class="muted">${esc(TL('pjx.noDates'))}</span>`; const n = dd(x.end); const late = x.st !== 'DONE' && n < 0; return `<span class="kx-nowrap">${bar(x.tp, endWarn(x))} ${x.tp} %</span><br><small class="${endWarn(x) ? 'kx-warn' : 'muted'}">${endWarn(x) ? '⚠ ' : ''}${esc(x.st === 'DONE' ? TL('pjx.endWas').replace('{d}', new Date(x.end).toLocaleDateString('cs-CZ')) : late ? TL('pjx.endLate').replace('{n}', w(n)) : TL('pjx.endIn').replace('{n}', w(n)))}</small>`; };
+            const dlCell = (x) => { if (!x.next || x.st === 'DONE')
+                return '<span class="muted">–</span>'; const n = dd(x.next.t); return `${esc(TL('pjx.k.' + x.next.kind))} · ${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}<br>${n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w(n)))}</span>` : n === 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>` : n <= 3 ? `<span class="kx-warn">⚠ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>`}`; };
+            const budCell = (x) => `<div class="kx-srx-money"><label>${esc(TL('pjx.budget'))} <input type="number" min="0" step="100" data-pjx-set="budget" value="${x.budget || ''}" placeholder="0" title="${esc(TL('pjx.budgetHelp'))}"></label><label>${esc(TL('pjx.rate'))} <input type="number" min="0" step="10" data-pjx-set="rate" value="${x.rate || ''}" placeholder="0" title="${esc(TL('pjx.rateHelp'))}"></label></div><small>${esc(hh(x.hours))} · ${esc(TL('pjx.spent'))} <b>${kc(x.spent)}</b>${x.pct !== null ? ` <span class="kx-nowrap">${bar(x.pct, budWarn(x))} <span class="${budWarn(x) ? 'kx-warn' : 'kx-ok'}">${budWarn(x) ? '⚠' : '✓'} ${x.pct > 100 ? esc(TL('pjx.over').replace('{a}', kc(x.spent - x.budget))) : x.pct + ' %'}</span></span>` : ''}</small>`;
+            const logCell = (x) => `<div class="kx-srx-money"><input type="number" min="0" step="0.5" data-pjx-h placeholder="${esc(TL('pjx.hPh'))}" aria-label="${esc(TL('pjx.hPh'))}" title="${esc(TL('pjx.hHelp'))}"><input type="number" min="0" step="1" data-pjx-c placeholder="${esc(TL('pjx.cPh'))}" aria-label="${esc(TL('pjx.cPh'))}" title="${esc(TL('pjx.cHelp'))}"><label title="${esc(TL('pjx.finHelp'))}"><input type="checkbox" data-pjx-fin> ${esc(TL('pjx.fin'))}</label><button type="button" class="btn ghost compact" data-pjx-add title="${esc(TL('pjx.addHelp'))}">+ ${esc(TL('pjx.add'))}</button>${x.log.length ? `<button type="button" class="btn ghost compact" data-pjx-undo title="${esc(TL('pjx.undoHelp'))}">↶ ${esc(TL('pjx.undo'))}</button>` : ''}</div>${x.log.length ? `<small class="muted">${esc(TL('pjx.last'))}: ${x.log.slice(-1).map((e) => `${new Date(dp(e.date)).toLocaleDateString('cs-CZ')} · ${e.hours ? hh(+e.hours) : ''}${e.hours && e.cost ? ' + ' : ''}${e.cost ? kc(+e.cost) : ''}${e.fin ? ' · ' + TL('spx.inFin') : ''}`).join('')}</small>` : ''}`;
+            const stBtns = (x) => { const B = (to, lab, help) => `<button type="button" class="btn ghost compact" data-pjx-st="${to}" title="${esc(TL(help))}">${lab}</button>`; return x.st === 'PLAN' ? B('RUNNING', '▶ ' + esc(TL('pjx.start')), 'pjx.startHelp') : x.st === 'RUNNING' ? B('PAUSED', '⏸ ' + esc(TL('pjx.pause')), 'pjx.pauseHelp') + B('DONE', '✓ ' + esc(TL('pjx.done')), 'pjx.doneHelp') : x.st === 'PAUSED' ? B('RUNNING', '▶ ' + esc(TL('pjx.resume')), 'pjx.resumeHelp') : B('RUNNING', '↶ ' + esc(TL('pjx.reopen')), 'pjx.reopenHelp'); };
+            const vis = ST.filter(s => cnt(s) && (s !== 'DONE' || showDone));
+            box.innerHTML = `<summary>📊 ${esc(TL('pjx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${ST.filter(s => cnt(s)).map(s => `${IC[s]} ${esc(TL('pjx.s.' + s))}: <b>${cnt(s)}</b>`).join(' · ')}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('srx.urgent').replace('{n}', String(urgent)))}</span></div>` : ''}${mH || mC ? `<div>⏱ ${esc(TL('pjx.month'))}: <b>${esc(hh(mH))}</b> · <b>${kc(mC)}</b></div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('pjx.name'))}</th><th>${esc(TL('pjx.time'))}</th><th>${esc(TL('pjx.next'))}</th><th>${esc(TL('pjx.money'))}</th><th>${esc(TL('pjx.log'))}</th><th></th></tr></thead><tbody>${vis.map(s => `<tr class="kx-spx-grp"><td colspan="6">${IC[s]} <b>${esc(TL('pjx.s.' + s))}</b> (${cnt(s)})</td></tr>` + rows.filter(x => x.st === s).map(x => `<tr data-pjx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.client ? `<br><small class="muted">${esc(x.r.data.client)}</small>` : ''}</td><td>${timeCell(x)}</td><td>${dlCell(x)}</td><td>${budCell(x)}</td><td>${x.st === 'DONE' ? '<span class="muted">–</span>' : logCell(x)}</td><td><div class="kx-rlx-act">${stBtns(x)}</div></td></tr>`).join('')).join('')}</tbody></table>${cnt('DONE') ? `<button type="button" class="btn ghost compact" data-pjx-showdone title="${esc(TL('pjx.doneListHelp'))}">${showDone ? '▴ ' + esc(TL('pjx.hideDone')) : '▾ ' + esc(TL('pjx.showDone').replace('{n}', String(cnt('DONE'))))}</button> ` : ''}<small class="muted">${esc(TL('pjx.note'))}</small>` : `<p class="muted">${esc(TL('pjx.none'))}</p>`}`;
+            const sd = box.querySelector('[data-pjx-showdone]');
+            if (sd)
+                sd.onclick = () => { showDone = !showDone; void draw(); };
+            box.querySelectorAll('[data-pjx-row]').forEach(tr => {
+                const id = String(tr.dataset.pjxRow);
+                const x = rows.find(y => y.r.id === id);
+                const saveB = (f) => { Q = Q.then(async () => { const cur = await runtime.entities.get('PJX.BUD.' + id).catch(() => null); const d0 = cur?.data || { projectId: id, budget: 0, rate: 0, log: [] }; const d1 = f({ ...d0, log: [...(d0.log || [])] }); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: d1 } : { id: 'PJX.BUD.' + id, type: 'PJX.BUD', ownerApp: 'APP.KX.PROJECTS', schema: 'KX.PJX.BUD/1', spaceIds: x.r.spaceIds || [], data: d1 }, PC()); }).catch((er) => toast(String(er?.message || er))); return Q; };
+                let t = 0;
+                const redraw = () => { clearTimeout(t); t = setTimeout(() => void draw(), 250); };
+                tr.querySelectorAll('[data-pjx-set]').forEach(inp => inp.onchange = () => { const v = Math.max(0, parseFloat(String(inp.value).replace(',', '.')) || 0); void saveB(d => ({ ...d, [String(inp.dataset.pjxSet)]: v })).then(redraw); });
+                const ab = tr.querySelector('[data-pjx-add]');
+                if (ab)
+                    ab.onclick = async () => {
+                        const h = Math.max(0, parseFloat(String(tr.querySelector('[data-pjx-h]').value).replace(',', '.')) || 0), c = Math.max(0, parseFloat(String(tr.querySelector('[data-pjx-c]').value).replace(',', '.')) || 0);
+                        const toFin = !!tr.querySelector('[data-pjx-fin]')?.checked;
+                        if (!(h > 0 || c > 0)) {
+                            toast(TL('pjx.needVal'));
+                            return;
+                        }
+                        ab.setAttribute('disabled', '');
+                        const date = new Date().toISOString().slice(0, 10);
+                        let fin = false;
+                        try {
+                            if (toFin && c > 0) {
+                                const sp = x.r.spaceIds || [];
+                                const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                                const all2 = await runtime.memberships.listSpaces();
+                                const company = x.area === 'F';
+                                const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                                const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date, amount: c, currency: 'CZK', category: company ? 'MATERIAL' : String(x.r.data?.kind) === 'BUILD' ? 'HOUSING' : 'OTHER', counterparty: nm(x.r), note: `${TL('pjx.finNote')}: ${nm(x.r)}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                                fin = true;
+                                await saveB(d => ({ ...d, log: [...d.log, { date, hours: h, cost: c, fin: true, mv: mv?.id || null }] }));
+                            }
+                            else
+                                await saveB(d => ({ ...d, log: [...d.log, { date, hours: h, cost: c }] }));
+                            toast(fin ? TL('pjx.addedFin') : TL('pjx.added'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        redraw();
+                    };
+                const ub = tr.querySelector('[data-pjx-undo]');
+                if (ub)
+                    ub.onclick = async () => {
+                        const e = x.log[x.log.length - 1];
+                        if (!e)
+                            return;
+                        if (!confirm(TL('pjx.undoQ') + (e.fin ? '\n' + TL('pjx.undoFin') : '')))
+                            return;
+                        ub.setAttribute('disabled', '');
+                        try {
+                            if (e.fin && e.mv) {
+                                try {
+                                    await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.ARCHIVE', { id: e.mv }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                                }
+                                catch { }
+                            }
+                            await saveB(d => ({ ...d, log: d.log.slice(0, -1) }));
+                            toast(TL('undo.done'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        redraw();
+                    };
+                tr.querySelectorAll('[data-pjx-st]').forEach(b => b.onclick = async () => { const st = String(b.dataset.pjxSt); b.setAttribute('disabled', ''); try {
+                    const r = await runtime.entities.get(id);
+                    await runtime.actions.invoke('ACTION.PROJECTS.PROJECT.UPDATE', { id, expectedRevision: r.revision, state: st }, PC());
+                    toast(TL('srx.moved').replace('{s}', TL('pjx.s.' + st)));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); });
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3817,6 +3958,9 @@ var KXAPP;
         }
         catch { } try {
             kxRepairSweep();
+        }
+        catch { } try {
+            kxProjectSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
