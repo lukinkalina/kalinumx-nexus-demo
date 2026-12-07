@@ -3739,6 +3739,114 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): SALES – what to do with whom: grouped by next step (waiting for payment / get in touch – offer / order deadline / nothing planned), days left (⚠ ≤ 2 days or overdue), revenue this year and last purchase from Finance income (matched by customer name; children see only their own – the Finance list respects access), 💤 long without an order, 💰 paid → income to Finance + deadline done, 📨 payment reminder text, ✓ done */
+    function kxSalesSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.SALES')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-csxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.csxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
+        const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+        const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SALES', permissions: ['SALES.CUSTOMER.EDIT'] });
+        const GR = [['PAY', '💰'], ['TALK', '📞'], ['ORDER', '📦'], ['NONE', '·']];
+        const grOf = (k) => k === 'INVOICE_DUE' ? 'PAY' : k === 'ORDER_DUE' ? 'ORDER' : 'TALK';
+        const draw = async () => {
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'SALES.CUSTOMER' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.LIST', {}, { ...lyCtx(), appCode: 'APP.KX.FINANCE' }).catch(() => []);
+            const inc = mv.filter((m) => m?.data?.kind === 'INCOME' && !m.archivedAt);
+            const y = String(new Date().getFullYear());
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = items.map((r) => {
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: dp(d.dueAt) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const pay = open.find((x) => x.kind === 'INVOICE_DUE');
+                const next = pay || open[0] || null;
+                const n = norm(r.data?.name || r.title);
+                const mine = n.length >= 3 ? inc.filter((m) => { const c = norm(m.data?.counterparty); return c && (c === n || (c.length >= 4 && (c.includes(n) || n.includes(c)))); }) : [];
+                const yr = mine.filter((m) => String(m.data?.date || '').startsWith(y)).reduce((s, m) => s + (+m.data?.amount || 0), 0);
+                const last = mine.map((m) => dp(m.data?.date)).filter(Number.isFinite).sort((a, b) => b - a)[0];
+                return { r, next, grp: next ? grOf(next.kind) : 'NONE', yr, cnt: mine.length, last: Number.isFinite(last) ? last : null, area: areaOf(r), kind: String(r.data?.kind || '') };
+            });
+            const ord = (g) => GR.findIndex(([k]) => k === g);
+            rows.sort((a, b) => ord(a.grp) - ord(b.grp) || (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15) || b.yr - a.yr);
+            const cnt = (g) => rows.filter(x => x.grp === g).length;
+            const warn = (x) => x.next && dd(x.next.t) <= 2;
+            const urgent = rows.filter(warn).length;
+            const late = rows.filter(x => x.grp === 'PAY' && dd(x.next.t) < 0).length;
+            const yrSum = rows.reduce((s, x) => s + x.yr, 0);
+            const sleepy = (x) => (x.kind === 'VIP' || x.kind === 'B2B' || x.kind === 'RESELLER') && x.last !== null && -dd(x.last) > 120;
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const left = (x) => { if (!x.next)
+                return '<span class="muted">–</span>'; const n = dd(x.next.t); return `${esc(TL('csx.k.' + x.next.kind))} · ${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))}<br>${n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w(n)))}</span>` : n === 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>` : n <= 2 ? `<span class="kx-warn">⚠ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>`}`; };
+            box.innerHTML = `<summary>💼 ${esc(TL('csx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${GR.filter(([k]) => k !== 'NONE' && cnt(k)).map(([k, i]) => `${i} ${esc(TL('csx.g.' + k))}: <b>${cnt(k)}</b>`).join(' · ') || esc(TL('csx.nothing'))}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('spx.urgent').replace('{n}', String(urgent)))}${late ? ' · ' + esc(TL('csx.lateN').replace('{n}', String(late))) : ''}</span></div>` : ''}${yrSum ? `<div>💰 ${esc(TL('csx.year').replace('{y}', y))}: <b>${kc(yrSum)}</b></div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('csx.name'))}</th><th>${esc(TL('csx.next'))}</th><th>${esc(TL('csx.rev'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="4">${i} <b>${esc(TL('csx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.grp === g).map(x => `<tr data-csx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.kind ? `<br><small class="muted">${esc(TL('csx.kind.' + x.kind))}${x.r.data?.contact ? ' · ' + esc(x.r.data.contact) : ''}</small>` : ''}</td><td>${left(x)}</td>
+            <td>${x.yr ? `<b>${kc(x.yr)}</b>` : `<span class="muted">${kc(0)}</span>`}<br><small class="${sleepy(x) ? 'kx-warn' : 'muted'}">${x.last === null ? esc(TL('csx.noBuy')) : `${sleepy(x) ? '💤 ' : ''}${esc(dd(x.last) === 0 ? TL('csx.lastToday') : TL('csx.last').replace('{n}', w(dd(x.last))))}`}</small></td>
+            <td><div class="kx-rlx-act">${x.grp === 'PAY' ? `<button type="button" class="btn ghost compact" data-csx-paid title="${esc(TL('csx.paidHelp'))}">💰 ${esc(TL('csx.paid'))}</button>${dd(x.next.t) < 0 ? `<button type="button" class="btn ghost compact" data-csx-remind title="${esc(TL('csx.remindHelp'))}">📨 ${esc(TL('rlx.remind'))}</button>` : ''}` : x.next ? `<button type="button" class="btn ghost compact" data-csx-done title="${esc(TL('csx.doneHelp.' + x.next.kind) || TL('csx.doneHelp.OTHER'))}">✓ ${esc(TL('csx.done.' + x.grp))}</button>` : ''}</div></td></tr>`).join('')).join('')}</tbody></table><small class="muted">${esc(TL('csx.note'))}</small>` : `<p class="muted">${esc(TL('csx.none'))}</p>`}`;
+            box.querySelectorAll('[data-csx-row]').forEach(tr => {
+                const id = String(tr.dataset.csxRow);
+                const x = rows.find(y => y.r.id === id);
+                const complete = async () => { const r = await runtime.entities.get(id); await runtime.actions.invoke('ACTION.SALES.DEADLINE.COMPLETE', { id, expectedRevision: r.revision, deadlineId: x.next.id }, SC()); };
+                const db = tr.querySelector('[data-csx-done]');
+                if (db)
+                    db.onclick = async () => { db.setAttribute('disabled', ''); try {
+                        await complete();
+                        toast(TL('spx.doneToast'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+                const mb = tr.querySelector('[data-csx-remind]');
+                if (mb)
+                    mb.onclick = async () => { const txt = TL('csx.remindText').replace('{d}', new Date(x.next.t).toLocaleDateString('cs-CZ')); try {
+                        await navigator.clipboard.writeText(txt);
+                        toast(TL('rlx.copied'));
+                    }
+                    catch {
+                        toast(txt);
+                    } };
+                const pb = tr.querySelector('[data-csx-paid]');
+                if (pb)
+                    pb.onclick = async () => {
+                        const v = prompt(TL('csx.paidQ').replace('{n}', nm(x.r)), '');
+                        if (v === null)
+                            return;
+                        const amount = Math.max(0, parseFloat(String(v).replace(/\s/g, '').replace(',', '.')) || 0);
+                        pb.setAttribute('disabled', '');
+                        try {
+                            if (amount > 0) {
+                                const sp = x.r.spaceIds || [];
+                                const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                                const all2 = await runtime.memberships.listSpaces();
+                                const company = x.area === 'F';
+                                const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                                await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'INCOME', date: new Date().toISOString().slice(0, 10), amount, currency: 'CZK', category: company ? 'SALES' : 'OTHER_INCOME', counterparty: nm(x.r), note: TL('csx.finNote') } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            }
+                            await complete();
+                            toast(amount > 0 ? TL('csx.paidFin') : TL('csx.paidOnly'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -3961,6 +4069,9 @@ var KXAPP;
         }
         catch { } try {
             kxProjectSweep();
+        }
+        catch { } try {
+            kxSalesSweep();
         }
         catch { } try {
             kxHubxHelpSweep();

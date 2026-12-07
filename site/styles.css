@@ -2430,3 +2430,9 @@ html body [data-pjxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-pj
 @media (max-width:760px){[data-pjxlist] table{display:block;max-width:100%;overflow-x:auto}[data-pjxlist] table :is(td,th){white-space:nowrap}[data-pjxlist] table td:first-child{white-space:normal;min-width:120px}[data-pjxlist] tr.kx-spx-grp td{white-space:normal}}
 html[data-kx-scheme="light"] body [data-pjxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-pjxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-pjxlist] tr.kx-spx-grp td{background:#eef0f3 !important}
 [data-pjxlist] .kx-nowrap{white-space:nowrap}[data-pjxlist] input[data-pjx-set=budget]{width:96px !important}[data-pjxlist] input[data-pjx-h],[data-pjxlist] input[data-pjx-c]{width:84px !important}[data-pjxlist] th:nth-child(2){min-width:110px}
+/* N2.6b+ SALES – co s kým */
+[data-csxlist] .kx-rlx-act{display:flex;flex-wrap:wrap;gap:4px}
+[data-csxlist] tr.kx-spx-grp td{background:color-mix(in srgb,var(--kx-t1,#d6b25e) 12%,transparent) !important;font-size:.95em;padding-top:8px}
+html body [data-csxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-csxlist] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-csxlist] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-csxlist] .kx-warn{color:#8f4f00}
+@media (max-width:760px){[data-csxlist] table{display:block;max-width:100%;overflow-x:auto}[data-csxlist] table :is(td,th){white-space:nowrap}[data-csxlist] table td:first-child{white-space:normal;min-width:120px}[data-csxlist] tr.kx-spx-grp td{white-space:normal}}
+html[data-kx-scheme="light"] body [data-csxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-csxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-csxlist] tr.kx-spx-grp td{background:#eef0f3 !important}
