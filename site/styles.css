@@ -2449,3 +2449,9 @@ html body [data-stxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-st
 @media (max-width:760px){[data-stxlist] table{display:block;max-width:100%;overflow-x:auto}[data-stxlist] table :is(td,th){white-space:nowrap}[data-stxlist] table td:first-child{white-space:normal;min-width:120px}[data-stxlist] tr.kx-spx-grp td{white-space:normal}}
 html[data-kx-scheme="light"] body [data-stxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-stxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-stxlist] tr.kx-spx-grp td{background:#eef0f3 !important}
 [data-stxlist] input[data-stx-q]{width:96px !important}
+/* N2.6b+ INVENTORY – kde co je */
+[data-ivxlist] .kx-rlx-act{display:flex;flex-wrap:wrap;gap:4px}[data-ivxlist] .kx-ivx-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}[data-ivxlist] .kx-ivx-run{margin-left:8px}
+[data-ivxlist] tr.kx-spx-grp td{background:color-mix(in srgb,var(--kx-t1,#d6b25e) 12%,transparent) !important;font-size:.95em;padding-top:8px}
+html body [data-ivxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-ivxlist] .kx-warn{color:#e6a141;font-weight:700}html[data-kx-scheme="light"] body [data-ivxlist] .kx-ok{color:#1d5fa8}html[data-kx-scheme="light"] body [data-ivxlist] .kx-warn{color:#8f4f00}
+@media (max-width:760px){[data-ivxlist] table{display:block;max-width:100%;overflow-x:auto}[data-ivxlist] table :is(td,th){white-space:nowrap}[data-ivxlist] table td:first-child{white-space:normal;min-width:120px}[data-ivxlist] tr.kx-spx-grp td{white-space:normal}}
+html[data-kx-scheme="light"] body [data-ivxlist] table :is(tr,td){background:#fff !important}html[data-kx-scheme="light"] body [data-ivxlist] table th{background:#f3f4f6 !important}html[data-kx-scheme="light"] body [data-ivxlist] tr.kx-spx-grp td{background:#eef0f3 !important}

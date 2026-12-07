@@ -4099,6 +4099,152 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): INVENTORY – where things are: grouped by place or by person, last check (⚠ never or > 365 days, missing), hand over / move in place, stocktake run with ✓ found / ✗ missing per piece, progress and finish (found → checked today + stocktake deadline done, missing stays flagged); undo per piece during the run */
+    function kxInventorySweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.INVENTORY')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-ivxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.ivxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const IC = () => ({ ...lyCtx(), appCode: 'APP.KX.INVENTORY', permissions: ['INVENTORY.PIECE.EDIT'] });
+        const RK = 'kx.ivx.run';
+        const getRun = () => { try {
+            return JSON.parse(localStorage.getItem(RK) || 'null');
+        }
+        catch {
+            return null;
+        } };
+        const setRun = (v) => { try {
+            if (v)
+                localStorage.setItem(RK, JSON.stringify(v));
+            else
+                localStorage.removeItem(RK);
+        }
+        catch { } };
+        let by = ((() => { try {
+            return localStorage.getItem('kx.ivx.by') === 'holder' ? 'holder' : 'place';
+        }
+        catch {
+            return 'place';
+        } })());
+        let Q = Promise.resolve();
+        const draw = async () => {
+            if (!box.isConnected)
+                return;
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'INVENTORY.PIECE' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const chk = new Map(all.filter((r) => r.type === 'IVX.CHK').map((r) => [String(r.data?.pieceId || ''), r]));
+            const run = getRun();
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = items.map((r) => {
+                const c = chk.get(r.id);
+                const kitDone = (r.data?.deadlines || []).filter((d) => (d.kind === 'STOCKTAKE' || d.kind === 'CHECK') && d.lastDoneAt).map((d) => Date.parse(String(d.lastDoneAt))).filter(Number.isFinite);
+                const own = Date.parse(String(c?.data?.lastCheck || ''));
+                const last = Math.max(...kitDone, Number.isFinite(own) ? own : -Infinity);
+                const rs = run && c?.data?.run?.id === run.id ? String(c.data.run.state) : '';
+                return { r, last: Number.isFinite(last) ? last : null, missing: !!c?.data?.missingSince, rs, area: areaOf(r), place: String(r.data?.place || '').trim(), holder: String(r.data?.holder || '').trim() };
+            });
+            const old = (x) => x.last === null || -dd(x.last) > 365;
+            const key = (x) => by === 'place' ? (x.place || TL('ivx.noPlace')) : (x.holder || TL('ivx.noHolder'));
+            const groups = [...new Set(rows.map(key))].sort((a, b) => a.localeCompare(b, 'cs'));
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const done = rows.filter(x => x.rs).length, found = rows.filter(x => x.rs === 'FOUND').length, miss = rows.filter(x => x.rs === 'MISSING').length;
+            const lastCell = (x) => x.missing && !x.rs ? `<span class="kx-warn">⚠ ${esc(TL('ivx.missing'))}</span>` : x.last === null ? `<span class="kx-warn">⚠ ${esc(TL('ivx.never'))}</span>` : `<span class="${old(x) ? 'kx-warn' : 'kx-ok'}">${old(x) ? '⚠' : '✓'} ${esc(new Date(x.last).toLocaleDateString('cs-CZ'))}</span><br><small class="muted">${esc(dd(x.last) === 0 ? TL('spx.today') : TL('csx.last').replace('{n}', w(dd(x.last))).replace(/^naposledy /, ''))}</small>`;
+            const act = (x) => run ? (x.rs ? `<span class="${x.rs === 'FOUND' ? 'kx-ok' : 'kx-warn'}">${x.rs === 'FOUND' ? '✓ ' + esc(TL('ivx.found')) : '⚠ ' + esc(TL('ivx.miss'))}</span> <button type="button" class="btn ghost compact" data-ivx-mark="" title="${esc(TL('ivx.unmarkHelp'))}">↶</button>` : `<button type="button" class="btn compact" data-ivx-mark="FOUND" title="${esc(TL('ivx.foundHelp'))}">✓ ${esc(TL('ivx.found'))}</button><button type="button" class="btn ghost compact" data-ivx-mark="MISSING" title="${esc(TL('ivx.missHelp'))}">✗ ${esc(TL('ivx.miss'))}</button>`) : `<button type="button" class="btn ghost compact" data-ivx-hand title="${esc(TL('ivx.handHelp'))}">↔ ${esc(TL('ivx.hand'))}</button><button type="button" class="btn ghost compact" data-ivx-move title="${esc(TL('ivx.moveHelp'))}">📍 ${esc(TL('ivx.move'))}</button><button type="button" class="btn ghost compact" data-ivx-check title="${esc(TL('ivx.checkHelp'))}">✓ ${esc(TL('ivx.check'))}</button>`;
+            box.innerHTML = `<summary>🏷 ${esc(TL('ivx.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${esc(TL('ivx.count').replace('{n}', String(items.length)))} · ${rows.filter(old).length ? `<span class="kx-warn">⚠ ${esc(TL('ivx.oldN').replace('{n}', String(rows.filter(old).length)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('ivx.allOk'))}</span>`}${rows.filter(x => x.missing).length ? ` · <span class="kx-warn">⚠ ${esc(TL('ivx.missN').replace('{n}', String(rows.filter(x => x.missing).length)))}</span>` : ''}</div>
+          <div class="kx-ivx-bar"><span>${esc(TL('ivx.by'))}</span><button type="button" class="btn ${by === 'place' ? '' : 'ghost '}compact" data-ivx-by="place" title="${esc(TL('ivx.byPlaceHelp'))}">📍 ${esc(TL('ivx.byPlace'))}</button><button type="button" class="btn ${by === 'holder' ? '' : 'ghost '}compact" data-ivx-by="holder" title="${esc(TL('ivx.byHolderHelp'))}">👤 ${esc(TL('ivx.byHolder'))}</button>
+          ${run ? `<b class="kx-ivx-run">📋 ${esc(TL('ivx.runOn').replace('{d}', new Date(run.startedAt).toLocaleDateString('cs-CZ')))}: ${done} / ${rows.length}${miss ? ` · ⚠ ${esc(TL('ivx.missRun').replace('{n}', String(miss)))}` : ''}</b><button type="button" class="btn compact" data-ivx-finish title="${esc(TL('ivx.finishHelp'))}">✓ ${esc(TL('ivx.finish'))}</button><button type="button" class="btn ghost compact" data-ivx-cancel title="${esc(TL('ivx.cancelHelp'))}">✕ ${esc(TL('ivx.cancel'))}</button>` : `<button type="button" class="btn compact" data-ivx-start title="${esc(TL('ivx.startHelp'))}">📋 ${esc(TL('ivx.start'))}</button>`}</div></div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('ivx.name'))}</th><th>${esc(by === 'place' ? TL('ivx.holder') : TL('ivx.place'))}</th><th>${esc(TL('ivx.last'))}</th><th></th></tr></thead><tbody>${groups.map(g => { const gr = rows.filter(x => key(x) === g); return `<tr class="kx-spx-grp"><td colspan="4">${by === 'place' ? '📍' : '👤'} <b>${esc(g)}</b> (${gr.length})</td></tr>` + gr.map(x => `<tr data-ivx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b><br><small class="muted">${esc([x.r.data?.code, TL('ivx.kind.' + String(x.r.data?.kind || 'OTHER'))].filter(Boolean).join(' · '))}</small></td><td>${esc(by === 'place' ? (x.holder || '–') : (x.place || '–'))}</td><td>${lastCell(x)}</td><td><div class="kx-rlx-act">${act(x)}</div></td></tr>`).join(''); }).join('')}</tbody></table><small class="muted">${esc(TL('ivx.note'))}</small>` : `<p class="muted">${esc(TL('ivx.none'))}</p>`}`;
+            box.querySelectorAll('[data-ivx-by]').forEach(b => b.onclick = () => { by = b.dataset.ivxBy === 'holder' ? 'holder' : 'place'; try {
+                localStorage.setItem('kx.ivx.by', by);
+            }
+            catch { } void draw(); });
+            const st = box.querySelector('[data-ivx-start]');
+            if (st)
+                st.onclick = () => { setRun({ id: 'R' + Date.now(), startedAt: new Date().toISOString() }); toast(TL('ivx.started')); void draw(); };
+            const cn = box.querySelector('[data-ivx-cancel]');
+            if (cn)
+                cn.onclick = () => { if (!confirm(TL('ivx.cancelQ')))
+                    return; setRun(null); void draw(); };
+            const saveC = (x, f) => { Q = Q.then(async () => { const id = x.r.id; const cur = await runtime.entities.get('IVX.CHK.' + id).catch(() => null); const d1 = f({ ...(cur?.data || { pieceId: id }) }); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: d1 } : { id: 'IVX.CHK.' + id, type: 'IVX.CHK', ownerApp: 'APP.KX.INVENTORY', schema: 'KX.IVX.CHK/1', spaceIds: x.r.spaceIds || [], data: d1 }, IC()); }); return Q; };
+            const fin = box.querySelector('[data-ivx-finish]');
+            if (fin)
+                fin.onclick = async () => {
+                    const left = rows.filter(x => !x.rs).length;
+                    if (!confirm(TL('ivx.finishQ').replace('{f}', String(found)).replace('{m}', String(miss)) + (left ? '\n' + TL('ivx.finishLeft').replace('{n}', String(left)) : '')))
+                        return;
+                    fin.setAttribute('disabled', '');
+                    const now = new Date().toISOString();
+                    let bad = 0;
+                    for (const x of rows.filter(y => y.rs)) {
+                        try {
+                            await saveC(x, d => x.rs === 'FOUND' ? { ...d, lastCheck: now, missingSince: null, run: null } : { ...d, missingSince: d.missingSince || now, run: null });
+                            if (x.rs === 'FOUND') {
+                                const r = await runtime.entities.get(x.r.id);
+                                for (const dl of (r.data?.deadlines || []).filter((d) => d.kind === 'STOCKTAKE' && d.dueAt)) {
+                                    const r2 = await runtime.entities.get(x.r.id);
+                                    await runtime.actions.invoke('ACTION.INVENTORY.DEADLINE.COMPLETE', { id: x.r.id, expectedRevision: r2.revision, deadlineId: dl.id }, IC());
+                                }
+                            }
+                        }
+                        catch {
+                            bad++;
+                        }
+                    }
+                    setRun(null);
+                    toast(TL('ivx.finished').replace('{f}', String(found)).replace('{m}', String(miss)) + (bad ? ' · ' + TL('sel.fail').replace('{n}', String(bad)) : ''));
+                    void draw();
+                };
+            box.querySelectorAll('[data-ivx-row]').forEach(tr => {
+                const id = String(tr.dataset.ivxRow);
+                const x = rows.find(y => y.r.id === id);
+                tr.querySelectorAll('[data-ivx-mark]').forEach(b => b.onclick = async () => { const s = String(b.dataset.ivxMark || ''); const rn = getRun(); if (!rn)
+                    return; b.setAttribute('disabled', ''); try {
+                    await saveC(x, d => ({ ...d, run: s ? { id: rn.id, state: s, at: new Date().toISOString() } : null }));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); });
+                const upd = async (field, qKey) => { /* native prompt: an overlay outside the inspector would close the hub */ const v = prompt(TL(qKey).replace('{n}', nm(x.r)), String(x.r.data?.[field] || '')); if (v === null)
+                    return; try {
+                    const r = await runtime.entities.get(id);
+                    await runtime.actions.invoke('ACTION.INVENTORY.PIECE.UPDATE', { id, expectedRevision: r.revision, [field]: v.trim().slice(0, 80) }, IC());
+                    toast(TL('ivx.saved'));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); };
+                const hb = tr.querySelector('[data-ivx-hand]');
+                if (hb)
+                    hb.onclick = () => void upd('holder', 'ivx.handQ');
+                const mb = tr.querySelector('[data-ivx-move]');
+                if (mb)
+                    mb.onclick = () => void upd('place', 'ivx.moveQ');
+                const cb = tr.querySelector('[data-ivx-check]');
+                if (cb)
+                    cb.onclick = async () => { cb.setAttribute('disabled', ''); try {
+                        await saveC(x, d => ({ ...d, lastCheck: new Date().toISOString(), missingSince: null }));
+                        toast(TL('ivx.checked'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -4330,6 +4476,9 @@ var KXAPP;
         }
         catch { } try {
             kxStockSweep();
+        }
+        catch { } try {
+            kxInventorySweep();
         }
         catch { } try {
             kxHubxHelpSweep();
