@@ -3238,6 +3238,10 @@ var KXAPP;
         };
         void draw();
     }
+    /* verified tracking URL formats ('@' = number); DPD and Balíkovna have no verified format → number only */
+    const KX_TRK = [[/zasilkovn|packeta/, 'https://tracking.packeta.com/cs/tracking/search?id=@'], [/ppl/, 'https://www.ppl.cz/main2.aspx?cls=Package&idSearch=@'], [/gls/, 'https://gls-group.eu/CZ/cs/sledovani-zasilek?match=@'], [/\bups\b/, 'https://www.ups.com/track?loc=cs_CZ&tracknum=@'], [/dhl/, 'https://www.dhl.cz/cs/express/sledovani_zasilek.html?brand=DHL&AWB=@'], [/geis/, 'https://www.geis-group.cz/cs/sledovani-zasilky?p=@'], [/zaslat/, 'https://www.zaslat.cz/sledovani-zasilek/@/'], [/intime/, 'https://trace.intime.cz/index.php?action=vSearch&orderNumber=@'], [/ceska posta|^posta\b|\bcp\b|postaonline/, 'https://www.postaonline.cz/trackandtrace/-/zasilka/cislo?parcelNumbers=@']];
+    function kxTrackUrl(carrier, num) { const c = String(carrier || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); const n = String(num || '').replace(/\s+/g, ''); if (!c || !n || /balikovna|dpd/.test(c))
+        return ''; const hit = KX_TRK.find(([re]) => re.test(c)); return hit ? hit[1].replace('@', encodeURIComponent(n)) : ''; }
     /* N2.6b+ (user: continue with more hubs): SHIPPING – what is on the way: parcels grouped by what to do (pick up / send / return / waiting for delivery), next deadline with days left (⚠ amber: pick-up ≤ 3 days, anything ≤ 2 days or overdue), tracking link to the carrier page (only carriers with a verified URL format), postage per parcel → Finance once (company SHIPPING, family OTHER) */
     function kxShipSweep() {
         const ins = document.querySelector('#inspector.open');
@@ -3256,10 +3260,6 @@ var KXAPP;
         const D = 86400000;
         const day0 = new Date(new Date().toDateString()).getTime();
         const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SHIPPING', permissions: ['SHIPPING.PARCEL.EDIT'] });
-        /* verified tracking URL formats ('@' = number); DPD and Balíkovna have no verified format → number only */
-        const TRK = [[/zasilkovn|packeta/, 'https://tracking.packeta.com/cs/tracking/search?id=@'], [/ppl/, 'https://www.ppl.cz/main2.aspx?cls=Package&idSearch=@'], [/gls/, 'https://gls-group.eu/CZ/cs/sledovani-zasilek?match=@'], [/\bups\b/, 'https://www.ups.com/track?loc=cs_CZ&tracknum=@'], [/dhl/, 'https://www.dhl.cz/cs/express/sledovani_zasilek.html?brand=DHL&AWB=@'], [/geis/, 'https://www.geis-group.cz/cs/sledovani-zasilky?p=@'], [/zaslat/, 'https://www.zaslat.cz/sledovani-zasilek/@/'], [/intime/, 'https://trace.intime.cz/index.php?action=vSearch&orderNumber=@'], [/ceska posta|^posta\b|\bcp\b|postaonline/, 'https://www.postaonline.cz/trackandtrace/-/zasilka/cislo?parcelNumbers=@']];
-        const trackUrl = (carrier, num) => { const c = String(carrier || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); const n = String(num || '').replace(/\s+/g, ''); if (!c || !n || /balikovna|dpd/.test(c))
-            return ''; const hit = TRK.find(([re]) => re.test(c)); return hit ? hit[1].replace('@', encodeURIComponent(n)) : ''; };
         const GR = [['PICK', '📥'], ['RET', '↩'], ['SEND', '📤'], ['WAIT', '🚚'], ['DONE', '✓']];
         const draw = async () => {
             const all = await runtime.entities.list();
@@ -3294,7 +3294,7 @@ var KXAPP;
           <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('spx.name'))}</th><th>${esc(TL('spx.left'))}</th><th>${esc(TL('spx.what'))}</th><th>${esc(TL('spx.track'))}</th><th>${esc(TL('spx.cost'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="6">${i} <b>${esc(TL('spx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.grp === g).map(x => {
                 const tr = String(x.r.data?.tracking || '');
                 const car = String(x.r.data?.carrier || '');
-                const url = trackUrl(car, tr);
+                const url = kxTrackUrl(car, tr);
                 return `<tr data-spx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b>${x.r.data?.party ? `<br><small class="muted">${esc(x.r.data.party)}</small>` : ''}</td><td>${left(x)}</td><td>${x.focus ? `${esc(TL('spx.k.' + x.focus.kind))}<br><small>${esc(new Date(x.focus.t).toLocaleDateString('cs-CZ'))}</small>` : `<span class="muted">${esc(TL('spx.noDl'))}</span>`}</td><td>${car ? esc(car) : '<span class="muted">–</span>'}${tr ? `<br><small>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-spx-link title="${esc(TL('spx.linkHelp'))}">🔎 ${esc(TL('spx.follow'))}</a> ` : ''}<span class="muted">${esc(tr)}</span></small>` : ''}</td>
               <td><input type="number" min="0" step="1" data-spx-cost value="${x.cost || ''}" placeholder="0" aria-label="${esc(TL('spx.cost'))}" title="${esc(TL('spx.costHelp'))}" ${x.fin ? 'disabled' : ''}>${x.fin ? `<br><small class="kx-ok">✓ ${esc(TL('spx.inFin'))}</small>` : x.cost > 0 ? `<br><button type="button" class="btn ghost compact" data-spx-fin title="${esc(TL('spx.finHelp'))}">💰 ${esc(TL('spx.toFin'))}</button>` : ''}</td>
               <td>${x.focus ? `<button type="button" class="btn ghost compact" data-spx-done title="${esc(TL('spx.doneHelp.' + x.grp))}">✓ ${esc(TL('spx.done.' + x.grp))}</button>` : ''}</td></tr>`;
@@ -3758,7 +3758,7 @@ var KXAPP;
         const day0 = new Date(new Date().toDateString()).getTime();
         const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
         const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
-        const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+        const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
         const SC = () => ({ ...lyCtx(), appCode: 'APP.KX.SALES', permissions: ['SALES.CUSTOMER.EDIT'] });
         const GR = [['PAY', '💰'], ['TALK', '📞'], ['ORDER', '📦'], ['NONE', '·']];
         const grOf = (k) => k === 'INVOICE_DUE' ? 'PAY' : k === 'ORDER_DUE' ? 'ORDER' : 'TALK';
@@ -3843,6 +3843,143 @@ var KXAPP;
                         }
                         void draw();
                     };
+            });
+        };
+        void draw();
+    }
+    /* N2.6b+ (user: continue with more hubs): PURCHASE – orders overview above the tabs: grouped by status (claim / on the way / ordered / requested / delivered hidden), how long it has been ordered (⚠ ordered > 14 days and not shipped), next deadline (⚠ ≤ 2 days / overdue), tracking link (shared verified carrier formats), status step in place (shipped → delivered closes the delivery deadline), 💰 pay → Finance expense + invoice deadline done, ↶ undo payment (removes the expense), unpaid total and spend per supplier this year */
+    function kxPurchaseSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.PURCHASE')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-puxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.puxlist = '1';
+        box.open = true;
+        const tabs = root.querySelector(':scope > .kx-pu-tabs');
+        if (tabs)
+            tabs.insertAdjacentElement('afterend', box);
+        else
+            root.insertAdjacentElement('afterbegin', box);
+        const kc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
+        const OC = () => ({ ...lyCtx(), appCode: 'APP.KX.PURCHASE', permissions: ['PURCHASE_ORDER.ORDER.EDIT'] });
+        const ST = ['CLAIM', 'SHIPPED', 'ORDERED', 'REQUESTED', 'DELIVERED'];
+        const IC = { CLAIM: '⚠', SHIPPED: '🚚', ORDERED: '🛒', REQUESTED: '📝', DELIVERED: '✓' };
+        const NX = { REQUESTED: 'ORDERED', ORDERED: 'SHIPPED', SHIPPED: 'DELIVERED' };
+        let showDone = false;
+        const draw = async () => {
+            if (!box.isConnected)
+                return;
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === 'PURCHASE_ORDER.ORDER' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const pays = new Map(all.filter((r) => r.type === 'PUX.PAY').map((r) => [String(r.data?.orderId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const y = String(new Date().getFullYear());
+            const rows = items.map((r) => {
+                const st = ST.includes(String(r.data?.status)) ? String(r.data.status) : 'ORDERED';
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: dp(d.dueAt) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const p = pays.get(r.id);
+                const amount = parseFloat(String(r.data?.amount || '').replace(/\s/g, '').replace(',', '.')) || 0;
+                const cur = String(r.data?.currency || 'CZK').toUpperCase();
+                const ord = dp(r.data?.ordered) || Date.parse(String(r.createdAt || ''));
+                return { r, st, open, next: open[0] || null, inv: open.find((x) => x.kind === 'INVOICE_DUE') || null, dlv: open.filter((x) => x.kind === 'DELIVERY'), amount, cur, paid: !!p?.data?.paidAt, payEnt: p || null, since: Number.isFinite(ord) ? Math.max(0, -dd(ord)) : null, area: areaOf(r), sup: String(r.data?.supplier || '') };
+            });
+            rows.sort((a, b) => ST.indexOf(a.st) - ST.indexOf(b.st) || (a.next ? a.next.t : 9e15) - (b.next ? b.next.t : 9e15));
+            const cnt = (s) => rows.filter(x => x.st === s).length;
+            const slow = (x) => x.st === 'ORDERED' && (x.since ?? 0) > 14;
+            const dlw = (x) => x.st !== 'DELIVERED' && x.next && dd(x.next.t) <= 2 || (!!x.inv && !x.paid && dd(x.inv.t) <= 2);
+            const urgent = rows.filter(x => slow(x) || dlw(x) || x.st === 'CLAIM').length;
+            const unpaid = rows.filter(x => !x.paid && x.amount > 0 && x.cur === 'CZK' && x.st !== 'REQUESTED');
+            const unpaidSum = unpaid.reduce((s, x) => s + x.amount, 0);
+            const bySup = new Map();
+            rows.filter(x => x.paid && String(x.payEnt?.data?.paidAt || '').startsWith(y) && x.cur === 'CZK').forEach(x => bySup.set(x.sup || '–', (bySup.get(x.sup || '–') || 0) + (+x.payEnt.data.amount || x.amount)));
+            const top = [...bySup.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const dlCell = (x) => { if (!x.next || x.st === 'DELIVERED' && !x.inv)
+                return '<span class="muted">–</span>'; const f = x.st === 'DELIVERED' ? x.inv : x.next; const n = dd(f.t); return `${esc(TL('pux.k.' + f.kind))} · ${esc(new Date(f.t).toLocaleDateString('cs-CZ'))}<br>${n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w(n)))}</span>` : n === 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.today'))}</span>` : n <= 2 ? `<span class="kx-warn">⚠ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>`}`; };
+            const trCell = (x) => { const t = String(x.r.data?.tracking || '').trim(); if (!t)
+                return ''; const m = t.match(/^([A-Za-zÀ-ž. ]{2,}?)\s+([A-Z0-9][A-Z0-9 \-]{5,})$/); const url = m ? kxTrackUrl(m[1], m[2].replace(/[\s-]/g, '')) : ''; return `<br><small>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-pux-link title="${esc(TL('spx.linkHelp'))}">🔎 ${esc(TL('spx.follow'))}</a> ` : ''}<span class="muted">${esc(t)}</span></small>`; };
+            const vis = ST.filter(s => cnt(s) && (s !== 'DELIVERED' || showDone));
+            box.innerHTML = `<summary>🛒 ${esc(TL('pux.title'))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${ST.filter(s => cnt(s)).map(s => `${IC[s]} ${esc(TL('pux.s.' + s))}: <b>${cnt(s)}</b>`).join(' · ')}</div>${urgent ? `<div><span class="kx-warn">⚠ ${esc(TL('srx.urgent').replace('{n}', String(urgent)))}</span></div>` : ''}${unpaid.length ? `<div>💳 ${esc(TL('pux.unpaid'))}: <b>${unpaid.length}</b> · <b>${kc(unpaidSum)}</b></div>` : ''}${top.length ? `<div>📊 ${esc(TL('pux.bySup').replace('{y}', y))}: ${top.map(([k, v]) => `${esc(k)} <b>${kc(v)}</b>`).join(' · ')}</div>` : ''}</div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('pux.name'))}</th><th>${esc(TL('pux.amount'))}</th><th>${esc(TL('pux.since'))}</th><th>${esc(TL('pux.next'))}</th><th></th></tr></thead><tbody>${vis.map(s => `<tr class="kx-spx-grp"><td colspan="5">${IC[s]} <b>${esc(TL('pux.s.' + s))}</b> (${cnt(s)})</td></tr>` + rows.filter(x => x.st === s).map(x => `<tr data-pux-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b><br><small class="muted">${esc([x.sup, x.r.data?.number].filter(Boolean).join(' · '))}</small>${trCell(x)}</td>
+            <td>${x.amount ? `<b>${esc(x.amount.toLocaleString('cs-CZ'))} ${esc(x.cur)}</b>` : '<span class="muted">–</span>'}<br>${x.paid ? `<small class="kx-ok">✓ ${esc(TL('pux.paid'))}</small>` : x.amount && x.st !== 'REQUESTED' ? `<small class="muted">${esc(TL('pux.notPaid'))}</small>` : ''}</td>
+            <td>${x.since === null || x.st === 'DELIVERED' ? '<span class="muted">–</span>' : `<span class="${slow(x) ? 'kx-warn' : ''}">${slow(x) ? '⚠ ' : ''}${esc(w(x.since))}</span>`}</td><td>${dlCell(x)}</td>
+            <td><div class="kx-rlx-act">${NX[x.st] ? `<button type="button" class="btn ghost compact" data-pux-st="${NX[x.st]}" title="${esc(TL('pux.stHelp.' + NX[x.st]))}">${IC[NX[x.st]]} ${esc(TL('pux.to.' + NX[x.st]))}</button>` : ''}${x.st === 'DELIVERED' ? `<button type="button" class="btn ghost compact" data-pux-st="CLAIM" title="${esc(TL('pux.stHelp.CLAIM'))}">⚠ ${esc(TL('pux.to.CLAIM'))}</button>` : ''}${x.st === 'CLAIM' ? `<button type="button" class="btn ghost compact" data-pux-st="DELIVERED" title="${esc(TL('pux.stHelp.SOLVED'))}">✓ ${esc(TL('pux.to.SOLVED'))}</button>` : ''}${x.st !== 'REQUESTED' && x.amount > 0 && x.cur === 'CZK' ? x.paid ? `<button type="button" class="btn ghost compact" data-pux-unpay title="${esc(TL('pux.unpayHelp'))}">↶ ${esc(TL('pux.unpay'))}</button>` : `<button type="button" class="btn ghost compact" data-pux-pay title="${esc(TL('pux.payHelp'))}">💰 ${esc(TL('pux.pay'))}</button>` : ''}</div></td></tr>`).join('')).join('')}</tbody></table>${cnt('DELIVERED') ? `<button type="button" class="btn ghost compact" data-pux-showdone title="${esc(TL('pux.doneHelp'))}">${showDone ? '▴ ' + esc(TL('pux.hideDone')) : '▾ ' + esc(TL('pux.showDone').replace('{n}', String(cnt('DELIVERED'))))}</button> ` : ''}<small class="muted">${esc(TL('pux.note'))}</small>` : `<p class="muted">${esc(TL('pux.none'))}</p>`}`;
+            const sd = box.querySelector('[data-pux-showdone]');
+            if (sd)
+                sd.onclick = () => { showDone = !showDone; void draw(); };
+            box.querySelectorAll('[data-pux-row]').forEach(tr => {
+                const id = String(tr.dataset.puxRow);
+                const x = rows.find(y => y.r.id === id);
+                const complete = async (did) => { const r = await runtime.entities.get(id); await runtime.actions.invoke('ACTION.PURCHASE_ORDER.DEADLINE.COMPLETE', { id, expectedRevision: r.revision, deadlineId: did }, OC()); };
+                tr.querySelectorAll('[data-pux-st]').forEach(b => b.onclick = async () => { const st = String(b.dataset.puxSt); b.setAttribute('disabled', ''); try {
+                    const r = await runtime.entities.get(id);
+                    await runtime.actions.invoke('ACTION.PURCHASE_ORDER.ORDER.UPDATE', { id, expectedRevision: r.revision, status: st }, OC());
+                    if (st === 'DELIVERED' && x.st !== 'CLAIM')
+                        for (const d of x.dlv)
+                            await complete(d.id);
+                    toast(TL('srx.moved').replace('{s}', TL('pux.s.' + st)));
+                }
+                catch (er) {
+                    toast(String(er?.message || er));
+                } void draw(); });
+                const pb = tr.querySelector('[data-pux-pay]');
+                if (pb)
+                    pb.onclick = async () => {
+                        if (!confirm(TL('pux.payQ').replace('{a}', kc(x.amount)).replace('{n}', nm(x.r)).replace('{s}', x.sup || '–')))
+                            return;
+                        pb.setAttribute('disabled', '');
+                        try {
+                            const cur = await runtime.entities.get('PUX.PAY.' + id).catch(() => null);
+                            if (cur?.data?.paidAt) {
+                                void draw();
+                                return;
+                            }
+                            const sp = x.r.spaceIds || [];
+                            const kk = sp.map((i) => String(kinds.get(String(i)) || ''));
+                            const all2 = await runtime.memberships.listSpaces();
+                            const company = x.area === 'F';
+                            const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((s) => s.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((s) => s.kind === 'FAMILY')?.id);
+                            const date = new Date().toISOString().slice(0, 10);
+                            const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date, amount: x.amount, currency: 'CZK', category: company ? 'MATERIAL' : 'OTHER', counterparty: x.sup || nm(x.r), note: `${TL('pux.finNote')}: ${nm(x.r)}${x.r.data?.number ? ' (' + x.r.data.number + ')' : ''}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            const data = { orderId: id, amount: x.amount, paidAt: new Date().toISOString(), mv: mv?.id || null };
+                            await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: { ...cur.data, ...data } } : { id: 'PUX.PAY.' + id, type: 'PUX.PAY', ownerApp: 'APP.KX.PURCHASE', schema: 'KX.PUX.PAY/1', spaceIds: x.r.spaceIds || [], data }, OC());
+                            if (x.inv)
+                                await complete(x.inv.id);
+                            toast(TL('pux.payDone'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+                const ub = tr.querySelector('[data-pux-unpay]');
+                if (ub)
+                    ub.onclick = async () => { if (!confirm(TL('pux.unpayQ')))
+                        return; ub.setAttribute('disabled', ''); try {
+                        const cur = await runtime.entities.get('PUX.PAY.' + id).catch(() => null);
+                        if (cur?.data?.mv) {
+                            try {
+                                await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.ARCHIVE', { id: cur.data.mv }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                            }
+                            catch { }
+                        }
+                        if (cur)
+                            await runtime.entities.save({ ...cur, expectedRevision: cur.revision, data: { ...cur.data, paidAt: null, mv: null } }, OC());
+                        toast(TL('undo.done'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
             });
         };
         void draw();
@@ -4072,6 +4209,9 @@ var KXAPP;
         }
         catch { } try {
             kxSalesSweep();
+        }
+        catch { } try {
+            kxPurchaseSweep();
         }
         catch { } try {
             kxHubxHelpSweep();

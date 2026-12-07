@@ -210,9 +210,9 @@ var KXDemoSeed;
             'SERVICE.REPAIR': [{ kind: 'CUSTOMER', state: 'WAITING_PART', customer: 'Studio Nova', device: 'laser 20 W', _kinds: ['PART_ORDER', 'HANDOVER'] }, { kind: 'OWN', state: 'IN_REPAIR', device: 'laser MOPA 60 W', _kinds: ['DIAGNOSIS'] }, { kind: 'CUSTOMER', state: 'DONE', customer: 'Bistro Nova', device: 'espresso Delonghi', _kinds: ['HANDOVER', 'REPAIR_WARRANTY'] }],
             'HOBBY_LOG.ENTRY': [{ name: 'Mince u lesa' }, { name: 'Přezka z pole' }, { name: 'Stará podkova' }],
             'HEALTH.PERSON': [{ doctor: 'MUDr. Novotná – praktická lékařka' }, { doctor: 'MUDr. Král – praktický lékař' }, { doctor: 'MUDr. Malá – dětská lékařka' }],
-            'PURCHASE_ORDER.ORDER': [{ name: 'Dubové desky 20 mm (10 ks)', supplier: 'Dřevo Novák s.r.o.', number: 'OBJ-2026-041', amount: '8400', currency: 'CZK', status: 'SHIPPED', tracking: 'DPD 0130-4455-77' },
-                { name: 'Plexi 3 mm čiré (5 desek)', supplier: 'Plexi Plast Brno', number: 'OBJ-2026-042', amount: '3150', currency: 'CZK', status: 'ORDERED' },
-                { name: 'Krabice 30×20×10 (100 ks)', supplier: 'Obaly Express', number: 'OBJ-2026-039', amount: '1290', currency: 'CZK', status: 'DELIVERED' }]
+            'PURCHASE_ORDER.ORDER': [{ name: 'Dubové desky 20 mm (10 ks)', supplier: 'Dřevo Novák s.r.o.', number: 'OBJ-2026-041', amount: '8400', currency: 'CZK', status: 'SHIPPED', tracking: 'PPL 40512345678', ordered: '-6' },
+                { name: 'Plexi 3 mm čiré (5 desek)', supplier: 'Plexi Plast Brno', number: 'OBJ-2026-042', amount: '3150', currency: 'CZK', status: 'ORDERED', ordered: '-18' },
+                { name: 'Krabice 30×20×10 (100 ks)', supplier: 'Obaly Express', number: 'OBJ-2026-039', amount: '1290', currency: 'CZK', status: 'DELIVERED', ordered: '-30' }]
         };
         const K = globalThis.KXHubKit;
         const doms = (K?.domains || []).filter((d) => d.createAction);
