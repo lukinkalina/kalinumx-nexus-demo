@@ -4245,6 +4245,188 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: continue with more hubs): BUILD – how each site stands: stages (suggested by kind or own) with state to do / waiting for a tradesman / in progress / done, who, budget vs actual (⚠ over), progress %, next deadline, 💰 actual → Finance once per stage, progress photos (downscaled + re-encoded, so no GPS from the camera stays in the file) */
+    const BSX_TPL = { NEW: ['bsx.t.found', 'bsx.t.walls', 'bsx.t.roof', 'bsx.t.windows', 'bsx.t.wiring', 'bsx.t.plaster', 'bsx.t.floors', 'bsx.t.finish'], RECONSTRUCTION: ['bsx.t.demo', 'bsx.t.wiring', 'bsx.t.plaster', 'bsx.t.tiles', 'bsx.t.floors', 'bsx.t.paint', 'bsx.t.clean'], ASSEMBLY: ['bsx.t.measure', 'bsx.t.material', 'bsx.t.mount', 'bsx.t.handover'], REPAIR: ['bsx.t.inspect', 'bsx.t.material', 'bsx.t.repair', 'bsx.t.handover'], GARDEN: ['bsx.t.terrain', 'bsx.t.found', 'bsx.t.mount', 'bsx.t.plant', 'bsx.t.clean'] };
+    async function kxImgShrink(f) { const url = URL.createObjectURL(f); try {
+        const im = new Image();
+        await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = url; });
+        const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k);
+        c.height = Math.round(im.naturalHeight * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        return await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('img')), 'image/jpeg', 0.82));
+    }
+    finally {
+        URL.revokeObjectURL(url);
+    } }
+    function kxBuildSweep() {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== 'APP.KX.BUILD')
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector('[data-bsxlist]'))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.dataset.bsxlist = '1';
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const kc = (x) => Math.round(x).toLocaleString('cs-CZ') + ' Kč';
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
+        const BC = () => ({ ...lyCtx(), appCode: 'APP.KX.BUILD', permissions: ['BUILD.SITE.EDIT', 'CORE.FILE.IMPORT'] });
+        const SS = ['TODO', 'WAIT', 'DOING', 'DONE'];
+        const SI = { TODO: '○', WAIT: '⏳', DOING: '🔨', DONE: '✓' };
+        let Q = Promise.resolve();
+        const openSites = new Set();
+        const urls = [];
+        const draw = async () => {
+            if (!box.isConnected) {
+                urls.forEach(u => URL.revokeObjectURL(u));
+                return;
+            }
+            const all = await runtime.entities.list();
+            const sites = all.filter((r) => r.type === 'BUILD.SITE' && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const plans = new Map(all.filter((r) => r.type === 'BSX.PLAN').map((r) => [String(r.data?.siteId || ''), r]));
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = sites.map((r) => {
+                const p = plans.get(r.id);
+                const st = Array.isArray(p?.data?.stages) ? p.data.stages : [];
+                const photos = Array.isArray(p?.data?.photos) ? p.data.photos : [];
+                const bud = st.reduce((s, x) => s + (+x.budget || 0), 0), act = st.reduce((s, x) => s + (+x.actual || 0), 0);
+                const next = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ kind: String(d.kind || 'OTHER'), t: dp(d.dueAt) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t)[0] || null;
+                return { r, st, photos, bud, act, done: st.filter(x => x.state === 'DONE').length, wait: st.filter(x => x.state === 'WAIT'), next, area: areaOf(r) };
+            });
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const waitAll = rows.reduce((s, x) => s + x.wait.length, 0);
+            const over = rows.filter(x => x.bud > 0 && x.act > x.bud).length;
+            const dl = (x) => { if (!x.next)
+                return ''; const n = dd(x.next.t); return `<div>${esc(TL('bsx.k.' + x.next.kind))} · ${esc(new Date(x.next.t).toLocaleDateString('cs-CZ'))} – ${n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w(n)))}</span>` : n <= 3 ? `<span class="kx-warn">⚠ ${esc(n === 0 ? TL('spx.today') : TL('rlx.in').replace('{n}', w(n)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w(n)))}</span>`}</div>`; };
+            const stageRow = (x, s, i) => `<tr data-bsx-st="${i}" class="${s.state === 'DONE' ? 'kx-bsx-done' : ''}"><td><button type="button" class="btn ghost compact" data-bsx-cyc title="${esc(TL('bsx.cycHelp'))}">${SI[s.state] || '○'} ${esc(TL('bsx.s.' + (s.state || 'TODO')))}</button></td><td><b>${esc(s.name)}</b></td><td><input type="text" maxlength="60" data-bsx-f="who" value="${esc(s.who || '')}" placeholder="${esc(TL('bsx.whoPh'))}" title="${esc(TL('bsx.whoHelp'))}"></td><td><input type="number" min="0" step="100" data-bsx-f="budget" value="${s.budget || ''}" placeholder="0" title="${esc(TL('bsx.budHelp'))}"></td><td><input type="number" min="0" step="100" data-bsx-f="actual" value="${s.actual || ''}" placeholder="0" title="${esc(TL('bsx.actHelp'))}" ${s.finAt ? 'disabled' : ''}>${s.budget && s.actual > s.budget ? `<br><small class="kx-warn">⚠ +${kc(s.actual - s.budget)}</small>` : ''}</td><td><div class="kx-rlx-act">${s.finAt ? `<small class="kx-ok">✓ ${esc(TL('spx.inFin'))}</small>` : s.actual > 0 ? `<button type="button" class="btn ghost compact" data-bsx-fin title="${esc(TL('bsx.finHelp'))}">💰</button>` : ''}${s.finAt ? '' : `<button type="button" class="btn ghost compact" data-bsx-del title="${esc(TL('bsx.delHelp'))}">✕</button>`}</div></td></tr>`;
+            box.innerHTML = `<summary>🏗 ${esc(TL('bsx.title'))}</summary>${sites.length ? `<div class="kx-cmp-out"><div>${esc(TL('bsx.sites').replace('{n}', String(sites.length)))}${waitAll ? ` · <span class="kx-warn">⏳ ${esc(TL('bsx.waitN').replace('{n}', String(waitAll)))}</span>` : ''}${over ? ` · <span class="kx-warn">⚠ ${esc(TL('bsx.overN').replace('{n}', String(over)))}</span>` : ''}</div></div>${rows.map(x => {
+                const pct = x.st.length ? Math.round(x.done / x.st.length * 100) : 0;
+                return `<details class="kx-bsx-site" data-bsx-site="${esc(x.r.id)}" ${openSites.has(x.r.id) || rows.length === 1 ? 'open' : ''}><summary>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b> <span class="muted">${esc(TL('bsx.kind.' + String(x.r.data?.kind || 'NEW')))}${x.r.data?.contractor ? ' · ' + esc(x.r.data.contractor) : ''}</span> · ${x.st.length ? `<span class="kx-nowrap"><span class="kx-pjx-bar"><i style="width:${pct}%"></i></span> ${x.done}/${x.st.length}</span>` : `<span class="muted">${esc(TL('bsx.noStages'))}</span>`}${x.bud || x.act ? ` · <span class="${x.bud && x.act > x.bud ? 'kx-warn' : ''}">${x.bud && x.act > x.bud ? '⚠ ' : ''}${kc(x.act)}${x.bud ? ' / ' + kc(x.bud) : ''}</span>` : ''}${x.wait.length ? ` · <span class="kx-warn">⏳ ${x.wait.length}</span>` : ''}</summary>
+          ${dl(x)}${x.wait.length ? `<div class="kx-warn">⏳ ${esc(TL('bsx.waitOn'))}: ${x.wait.map((s) => esc(s.name + (s.who ? ' (' + s.who + ')' : ''))).join(', ')}</div>` : ''}
+          ${x.st.length ? `<table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL('bsx.state'))}</th><th>${esc(TL('bsx.stage'))}</th><th>${esc(TL('bsx.who'))}</th><th>${esc(TL('bsx.budget'))}</th><th>${esc(TL('bsx.actual'))}</th><th></th></tr></thead><tbody>${x.st.map((s, i) => stageRow(x, s, i)).join('')}</tbody></table>` : `<p class="muted">${esc(TL('bsx.empty'))}</p>`}
+          <div class="kx-ivx-bar">${!x.st.length && BSX_TPL[String(x.r.data?.kind)] ? `<button type="button" class="btn compact" data-bsx-tpl title="${esc(TL('bsx.tplHelp'))}">✨ ${esc(TL('bsx.tpl'))}</button>` : ''}<input type="text" maxlength="60" data-bsx-new placeholder="${esc(TL('bsx.newPh'))}" aria-label="${esc(TL('bsx.newPh'))}"><button type="button" class="btn ghost compact" data-bsx-add title="${esc(TL('bsx.addHelp'))}">+ ${esc(TL('bsx.add'))}</button>
+          <label class="btn ghost compact kx-bsx-photo" title="${esc(TL('bsx.photoHelp'))}">📷 ${esc(TL('bsx.photo'))}<input type="file" accept="image/*" multiple data-bsx-photo hidden></label></div>
+          ${x.photos.length ? `<div class="kx-bsx-photos">${x.photos.slice(-8).reverse().map((p) => `<figure><img alt="${esc(TL('bsx.photoAlt'))}" data-bsx-img="${esc(p.fileId)}" title="${esc(TL('bsx.photoOpen'))}"><figcaption>${esc(new Date(p.date).toLocaleDateString('cs-CZ'))}</figcaption></figure>`).join('')}</div>${x.photos.length > 8 ? `<small class="muted">${esc(TL('bsx.morePhotos').replace('{n}', String(x.photos.length - 8)))}</small>` : ''}` : ''}</details>`;
+            }).join('')}<small class="muted">${esc(TL('bsx.note'))}</small>` : `<p class="muted">${esc(TL('bsx.none'))}</p>`}`;
+            box.querySelectorAll('[data-bsx-site]').forEach(sd => {
+                const id = String(sd.dataset.bsxSite);
+                const x = rows.find(y => y.r.id === id);
+                sd.ontoggle = () => { if (sd.open)
+                    openSites.add(id);
+                else
+                    openSites.delete(id); };
+                let t = 0;
+                const redraw = () => { clearTimeout(t); t = setTimeout(() => void draw(), 250); };
+                const saveP = (f) => { Q = Q.then(async () => { const cur = await runtime.entities.get('BSX.PLAN.' + id).catch(() => null); const d0 = cur?.data || { siteId: id, stages: [], photos: [] }; const d1 = f({ ...d0, stages: [...(d0.stages || [])].map((s) => ({ ...s })), photos: [...(d0.photos || [])] }); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: d1 } : { id: 'BSX.PLAN.' + id, type: 'BSX.PLAN', ownerApp: 'APP.KX.BUILD', schema: 'KX.BSX.PLAN/1', spaceIds: x.r.spaceIds || [], data: d1 }, BC()); }).catch((er) => toast(String(er?.message || er))); return Q; };
+                const tp = sd.querySelector('[data-bsx-tpl]');
+                if (tp)
+                    tp.onclick = () => { openSites.add(id); void saveP(d => ({ ...d, stages: (BSX_TPL[String(x.r.data?.kind)] || []).map(k => ({ name: TL(k), state: 'TODO' })) })).then(redraw); };
+                const ad = sd.querySelector('[data-bsx-add]');
+                const ni = sd.querySelector('[data-bsx-new]');
+                if (ad && ni) {
+                    const go = () => { const v = ni.value.trim(); if (!v) {
+                        toast(TL('bsx.needName'));
+                        return;
+                    } openSites.add(id); void saveP(d => ({ ...d, stages: [...d.stages, { name: v.slice(0, 60), state: 'TODO' }] })).then(redraw); };
+                    ad.onclick = go;
+                    ni.onkeydown = (e) => { if (e.key === 'Enter') {
+                        e.preventDefault();
+                        go();
+                    } };
+                }
+                sd.querySelectorAll('[data-bsx-st]').forEach(tr => {
+                    const i = Number(tr.dataset.bsxSt);
+                    const cy = tr.querySelector('[data-bsx-cyc]');
+                    if (cy)
+                        cy.onclick = () => { openSites.add(id); void saveP(d => { const s = d.stages[i]; if (s) {
+                            s.state = SS[(SS.indexOf(s.state || 'TODO') + 1) % SS.length];
+                            if (s.state === 'DONE')
+                                s.doneAt = new Date().toISOString();
+                        } return d; }).then(redraw); };
+                    tr.querySelectorAll('[data-bsx-f]').forEach(inp => inp.onchange = () => { const f = String(inp.dataset.bsxF); const v = f === 'who' ? inp.value.trim().slice(0, 60) : Math.max(0, parseFloat(String(inp.value).replace(',', '.')) || 0); openSites.add(id); void saveP(d => { if (d.stages[i])
+                        d.stages[i][f] = v; return d; }).then(redraw); });
+                    const dl2 = tr.querySelector('[data-bsx-del]');
+                    if (dl2)
+                        dl2.onclick = () => { const s = x.st[i]; if (!confirm(TL('bsx.delQ').replace('{n}', String(s?.name || ''))))
+                            return; openSites.add(id); void saveP(d => ({ ...d, stages: d.stages.filter((_, j) => j !== i) })).then(redraw); };
+                    const fb = tr.querySelector('[data-bsx-fin]');
+                    if (fb)
+                        fb.onclick = async () => {
+                            const s = x.st[i];
+                            if (!s || !(s.actual > 0))
+                                return;
+                            if (!confirm(TL('bsx.finQ').replace('{a}', kc(s.actual)).replace('{n}', s.name)))
+                                return;
+                            fb.setAttribute('disabled', '');
+                            openSites.add(id);
+                            try {
+                                const sp = x.r.spaceIds || [];
+                                const kk = sp.map((q) => String(kinds.get(String(q)) || ''));
+                                const all2 = await runtime.memberships.listSpaces();
+                                const company = x.area === 'F';
+                                const target = company ? (sp[kk.findIndex((k) => /COMPANY|WORKSHOP/.test(k))] || all2.find((q) => q.kind === 'COMPANY')?.id) : (sp[kk.indexOf('FAMILY')] || sp[kk.indexOf('PERSONAL')] || all2.find((q) => q.kind === 'FAMILY')?.id);
+                                const mv = await runtime.actions.invoke('ACTION.FINANCE.MOVEMENT.SAVE', { spaceId: target, data: { kind: 'EXPENSE', date: new Date().toISOString().slice(0, 10), amount: +s.actual, currency: 'CZK', category: company ? 'SERVICES' : 'HOUSING', counterparty: String(s.who || x.r.data?.contractor || '') || nm(x.r), note: `${nm(x.r)} – ${s.name}` } }, { ...lyCtx(), appCode: 'APP.KX.FINANCE' });
+                                await saveP(d => { if (d.stages[i]) {
+                                    d.stages[i].finAt = new Date().toISOString();
+                                    d.stages[i].mv = mv?.id || null;
+                                } return d; });
+                                toast(TL('bsx.finDone'));
+                            }
+                            catch (er) {
+                                toast(String(er?.message || er));
+                            }
+                            redraw();
+                        };
+                });
+                const ph = sd.querySelector('[data-bsx-photo]');
+                if (ph)
+                    ph.onchange = async () => {
+                        const files = Array.from(ph.files || []).filter((f) => /^image\//.test(f.type)).slice(0, 10);
+                        if (!files.length)
+                            return;
+                        openSites.add(id);
+                        toast(TL('bsx.photoWait'));
+                        const added = [];
+                        for (const f of files) {
+                            try {
+                                const b = await kxImgShrink(f);
+                                const rec = await runtime.actions.invoke('ACTION.CORE.FILE.IMPORT', { blob: b, name: `${nm(x.r)} ${new Date().toISOString().slice(0, 10)}.jpg`.replace(/[^\p{L}\p{N} ._-]/gu, ''), mime: 'image/jpeg', ownerApp: 'APP.KX.BUILD', spaceIds: x.r.spaceIds || [], tags: ['BSX.PHOTO'], description: nm(x.r) }, BC());
+                                if (rec?.id)
+                                    added.push({ fileId: rec.id, date: new Date().toISOString() });
+                            }
+                            catch (er) {
+                                toast(String(er?.message || er));
+                            }
+                        }
+                        if (added.length)
+                            await saveP(d => ({ ...d, photos: [...d.photos, ...added] }));
+                        toast(TL('bsx.photoDone').replace('{n}', String(added.length)));
+                        redraw();
+                    };
+                sd.querySelectorAll('[data-bsx-img]').forEach(async (im) => { try {
+                    const b = await runtime.files.getBlob(String(im.dataset.bsxImg));
+                    if (b) {
+                        const u = URL.createObjectURL(b);
+                        urls.push(u);
+                        im.src = u;
+                        im.onclick = () => window.open(u, '_blank', 'noopener');
+                    }
+                }
+                catch { } });
+            });
+        };
+        void draw();
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -4479,6 +4661,9 @@ var KXAPP;
         }
         catch { } try {
             kxInventorySweep();
+        }
+        catch { } try {
+            kxBuildSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
