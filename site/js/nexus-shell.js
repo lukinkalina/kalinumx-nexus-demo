@@ -4663,6 +4663,98 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (backlog B1/B2): DOCUMENTS – what expires soon (grouped: expired / ≤ 30 days / ≤ 90 days / valid / without validity, by whom; the document NUMBER is never shown in the overview), 🔁 renewed → new validity via the question card (completes the expiry / renewal deadline);
+       HR – who and what to watch (nearest training / medical check / contract end per person, ⚠ ≤ 30 days, ✓ done completes the deadline – a repeating one moves on) */
+    function kxDeadlineSweep(cfg) {
+        const ins = document.querySelector('#inspector.open');
+        if (!ins || ins.dataset.hubFull !== cfg.hub)
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root || root.querySelector(`[${cfg.attr}]`))
+            return;
+        const box = document.createElement('details');
+        box.className = 'kx-pellets';
+        box.setAttribute(cfg.attr, '1');
+        box.open = true;
+        const anchor = root.querySelector(':scope > .kx-hubx-help,:scope > .kit-help');
+        (anchor || root.firstElementChild)?.insertAdjacentElement(anchor ? 'afterend' : 'beforebegin', box);
+        const D = 86400000;
+        const day0 = new Date(new Date().toDateString()).getTime();
+        const dd = (t) => Math.round((new Date(new Date(t).toDateString()).getTime() - day0) / D);
+        const dp = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? t : NaN; };
+        const CC = () => ({ ...lyCtx(), appCode: cfg.hub, permissions: [cfg.perm] });
+        const GR = [['LATE', '⚠'], ['M1', '⏳'], ['M3', '🗓'], ['OK', '✓'], ['NONE', '○']];
+        const isDoc = !!cfg.dateField;
+        const draw = async () => {
+            if (!box.isConnected)
+                return;
+            const all = await runtime.entities.list();
+            const items = all.filter((r) => r.type === cfg.type && !r.archivedAt);
+            const kinds = await kxSpaceKinds();
+            const areaOf = (r) => { const k = (r.spaceIds || []).map((i) => String(kinds.get(String(i)) || '')); return k.some((x) => /COMPANY|WORKSHOP/.test(x)) ? 'F' : k.length && k.every((x) => x === 'PERSONAL') ? 'M' : 'R'; };
+            const rows = items.map((r) => {
+                const open = (r.data?.deadlines || []).filter((d) => d.dueAt).map((d) => ({ id: String(d.id || ''), kind: String(d.kind || 'OTHER'), t: dp(d.dueAt), rep: !!d.intervalDays })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+                const vt = isDoc ? dp(r.data?.[cfg.dateField]) : NaN;
+                const t = Number.isFinite(vt) ? vt : open[0]?.t;
+                const n = Number.isFinite(t) ? dd(t) : null;
+                return { r, open, next: open[0] || null, vt, t, n, grp: n === null ? 'NONE' : n < 0 ? 'LATE' : n <= 30 ? 'M1' : n <= 90 ? 'M3' : 'OK', area: areaOf(r) };
+            });
+            const ord = (g) => GR.findIndex(([k]) => k === g);
+            rows.sort((a, b) => ord(a.grp) - ord(b.grp) || (a.n ?? 9e9) - (b.n ?? 9e9));
+            const cnt = (g) => rows.filter(x => x.grp === g).length;
+            const nm = (r) => String(r.data?.name || r.title || '').replace(/^DEMO\s*·\s*/, '');
+            const w = (n) => `${Math.abs(n)} ${kxDaysWord(Math.abs(n))}`;
+            const sub = (x) => isDoc ? [TL('dvx.kind.' + String(x.r.data?.kind || 'OTHER')), x.r.data?.holder].filter(Boolean).join(' · ') : [TL('hrx.role.' + String(x.r.data?.role || 'EMPLOYEE')), x.r.data?.position].filter(Boolean).join(' · ');
+            const when = (x) => x.n === null ? `<span class="muted">${esc(TL(isDoc ? 'dvx.noDate' : 'hrx.noDl'))}</span>` : `${esc(isDoc && Number.isFinite(x.vt) ? TL('dvx.validTo') : TL('hrx.k.' + (x.next?.kind || 'OTHER')))} · ${esc(new Date(x.t).toLocaleDateString('cs-CZ'))}<br>${x.n < 0 ? `<span class="kx-warn">⚠ ${esc(TL('spx.late').replace('{n}', w(x.n)))}</span>` : x.n <= 30 ? `<span class="kx-warn">⚠ ${esc(x.n === 0 ? TL('spx.today') : TL('rlx.in').replace('{n}', w(x.n)))}</span>` : `<span class="kx-ok">✓ ${esc(TL('rlx.in').replace('{n}', w(x.n)))}</span>`}`;
+            box.innerHTML = `<summary>${cfg.icon} ${esc(TL(cfg.title))}</summary>${items.length ? `<div class="kx-cmp-out"><div>${GR.filter(([k]) => cnt(k)).map(([k, i]) => `${i} ${esc(TL('dvx.g.' + k))}: <b>${cnt(k)}</b>`).join(' · ')}</div></div>
+          <table class="kx-calc-table kx-gr-tab"><thead><tr><th>${esc(TL(isDoc ? 'dvx.name' : 'hrx.name'))}</th><th>${esc(TL(isDoc ? 'dvx.when' : 'hrx.when'))}</th><th></th></tr></thead><tbody>${GR.filter(([g]) => cnt(g)).map(([g, i]) => `<tr class="kx-spx-grp"><td colspan="3">${i} <b>${esc(TL('dvx.g.' + g))}</b> (${cnt(g)})</td></tr>` + rows.filter(x => x.grp === g).map(x => `<tr data-dvx-row="${esc(x.r.id)}"><td>${x.area === 'F' ? '🏢' : x.area === 'M' ? '👤' : '👪'} <b>${esc(nm(x.r))}</b><br><small class="muted">${esc(sub(x))}</small></td><td>${when(x)}</td>
+            <td><div class="kx-rlx-act">${isDoc ? (x.grp !== 'NONE' ? `<button type="button" class="btn ghost compact" data-dvx-renew title="${esc(TL('dvx.renewHelp'))}">🔁 ${esc(TL('dvx.renew'))}</button>` : '') : (x.next ? `<button type="button" class="btn ghost compact" data-dvx-done title="${esc(TL(x.next.rep ? 'hrx.doneRepHelp' : 'hrx.doneHelp'))}">✓ ${esc(TL('hrx.done'))}</button>` : '')}</div></td></tr>`).join('')).join('')}</tbody></table><small class="muted">${esc(TL(isDoc ? 'dvx.note' : 'hrx.note'))}</small>` : `<p class="muted">${esc(TL(isDoc ? 'dvx.none' : 'hrx.none'))}</p>`}`;
+            box.querySelectorAll('[data-dvx-row]').forEach(tr => {
+                const id = String(tr.dataset.dvxRow);
+                const x = rows.find(y => y.r.id === id);
+                const complete = async (kindsOk) => { for (const d of x.open.filter((o) => kindsOk(o.kind))) {
+                    const r = await runtime.entities.get(id);
+                    await runtime.actions.invoke(cfg.complete, { id, expectedRevision: r.revision, deadlineId: d.id }, CC());
+                } };
+                const rb = tr.querySelector('[data-dvx-renew]');
+                if (rb)
+                    rb.onclick = async () => {
+                        const v = await kxAsk('ask.dvx.renew', { n: nm(x.r) }, { ok: TL('ask.saveOk'), input: { type: 'date' } });
+                        if (v === null)
+                            return;
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+                            toast(TL('dvx.needDate'));
+                            return;
+                        }
+                        rb.setAttribute('disabled', '');
+                        try {
+                            await complete(k => k === 'EXPIRY' || k === 'RENEWAL');
+                            const r = await runtime.entities.get(id);
+                            await runtime.actions.invoke(cfg.complete.replace('DEADLINE.COMPLETE', 'DOC.UPDATE'), { id, expectedRevision: r.revision, [cfg.dateField]: v }, CC());
+                            toast(TL('dvx.renewed'));
+                        }
+                        catch (er) {
+                            toast(String(er?.message || er));
+                        }
+                        void draw();
+                    };
+                const db = tr.querySelector('[data-dvx-done]');
+                if (db)
+                    db.onclick = async () => { if (!x.next)
+                        return; db.setAttribute('disabled', ''); try {
+                        const r = await runtime.entities.get(id);
+                        await runtime.actions.invoke(cfg.complete, { id, expectedRevision: r.revision, deadlineId: x.next.id }, CC());
+                        toast(TL('spx.doneToast'));
+                    }
+                    catch (er) {
+                        toast(String(er?.message || er));
+                    } void draw(); };
+            });
+        };
+        void draw();
+    }
+    function kxDocSweep() { kxDeadlineSweep({ hub: 'APP.KX.DOCUMENTS', type: 'DOCUMENTS.DOC', attr: 'data-dvxlist', title: 'dvx.title', icon: '📄', perm: 'DOCUMENTS.DOC.EDIT', complete: 'ACTION.DOCUMENTS.DEADLINE.COMPLETE', dateField: 'validTo' }); }
+    function kxHrSweep() { kxDeadlineSweep({ hub: 'APP.KX.HR', type: 'HR.PERSON', attr: 'data-hrxlist', title: 'hrx.title', icon: '👥', perm: 'HR.PERSON.EDIT', complete: 'ACTION.HR.DEADLINE.COMPLETE' }); }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -4903,6 +4995,12 @@ var KXAPP;
         }
         catch { } try {
             kxEventSweep();
+        }
+        catch { } try {
+            kxDocSweep();
+        }
+        catch { } try {
+            kxHrSweep();
         }
         catch { } try {
             kxNavSweep();
