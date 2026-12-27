@@ -160,6 +160,39 @@ var KXAccess;
                 return { granted: n };
             },
             reset() { cache = null; } };
+        /* N2.6b+ (user rule „děti vidí jen své finance“ – also OUTSIDE the Finance hub): Finance is visible to a child, so the hub gate lets it through;
+           every core reader (suggestions, links, Kaira, guides, poke, search) also asks access.can for the record – a Finance record must pass the finance space rule:
+           own personal space, or MANAGE of a shared space (the same rule as core.financeAccess of the Finance hub, which is used when installed) */
+        try {
+            if (!core.access.__finGate) {
+                const can0 = core.access.can.bind(core.access);
+                const finOk = async (sp, actor) => {
+                    if (core.financeAccess)
+                        return await core.financeAccess(sp, actor);
+                    for (const id of sp) {
+                        const s = await core.memberships.getSpace(id);
+                        if (!s || s.archivedAt)
+                            continue;
+                        if (s.kind === 'PERSONAL') {
+                            if (s.ownerUserId === actor)
+                                return true;
+                            continue;
+                        }
+                        if (await core.memberships.roleFor(id, actor) === 'MANAGE')
+                            return true;
+                    }
+                    return false;
+                };
+                core.access.can = async (t, sub, req = 'READ') => { if (!await can0(t, sub, req))
+                    return false; if (t && String(t.ownerApp || '') === 'APP.KX.FINANCE' && sub && sub !== 'SYSTEM') {
+                    const sp = Array.isArray(t.spaceIds) ? t.spaceIds : [];
+                    if (sp.length)
+                        return await finOk(sp, sub);
+                } return true; };
+                core.access.__finGate = true;
+            }
+        }
+        catch { }
         /* read: hidden hubs are not readable anywhere (search, inspector, hub kit, tree) */
         try {
             core.ownerReadGate.also('KX.ACCESS', async (owner, actor) => {
