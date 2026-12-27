@@ -4427,6 +4427,94 @@ var KXAPP;
         };
         void draw();
     }
+    /* N2.6b+ (user: "přidej hezké a příjemné rozcestníky do aplikace a podhubů – ať je to přehledné všude, kde se to hodí"): hub signpost – tiles for the hub's own sections (the existing tab chips; description taken from the hub's "Co tu najdete" help), its overviews (opens + scrolls, ⚠ count) and related hubs (only hubs present in the tree, so the Work / Home filter is respected); Finance gets its sub-hubs as tiles; collapsible, remembered per hub */
+    const KX_NAV_ICON = { PRINTERS: '🖨️', FILAMENTS: '🧵', PROJECTS: '📁', MATERIALS: '🧱', CALC: '🧮', PRIVATE: '🔒', GUIDES: '📘', MACHINES: '🔦', TESTS: '🧪', IMPORTS: '📥', UTIL: '⏱', PRODUCTS: '🏷️', BOM: '📋', ORDERS: '📦', TIME: '⏱', JOBS: '🧰', TECH: '🔧', SUPPLIERS: '🏭', COMPARE: '⚖️', 'SPACE.COMPANY': '🏢', 'SPACE.FAMILY': '👪', __SUM__: 'Σ', MOVEMENTS: '💸', BUDGET: '📊', OUTLOOK: '🔭', ACCOUNTS: '🏦', GOALS: '🎯', REIMBURSE: '🧾', CAPEX: '🏗️', CASE: '📈', ENERGY: '⚡' };
+    const KX_NAV_REL = { 'APP.KX.HOME': ['APP.KX.FINANCE|ENERGY', 'APP.KX.GARDEN', 'APP.KX.WARRANTY', 'APP.KX.CONTRACTS', 'APP.KX.ASSETS'], 'APP.KX.VEHICLES': ['APP.KX.FINANCE', 'APP.KX.SERVICE', 'APP.KX.CONTRACTS', 'APP.KX.DOCUMENTS'], 'APP.KX.PETS': ['APP.KX.HEALTH', 'APP.KX.FOOD', 'APP.KX.FINANCE'], 'APP.KX.HEALTH': ['APP.KX.PETS', 'APP.KX.FOOD', 'APP.KX.DOCUMENTS'], 'APP.KX.SCHOOL': ['APP.KX.TIME', 'APP.KX.DOCUMENTS', 'APP.KX.FINANCE'], 'APP.KX.GARDEN': ['APP.KX.HOME', 'APP.KX.BUILD', 'APP.KX.FOOD'], 'APP.KX.SUBSCRIPTIONS': ['APP.KX.FINANCE', 'APP.KX.CONTRACTS'], 'APP.KX.WARRANTY': ['APP.KX.ASSETS', 'APP.KX.PURCHASE', 'APP.KX.SERVICE'], 'APP.KX.ASSETS': ['APP.KX.WARRANTY', 'APP.KX.INVENTORY', 'APP.KX.MAINTENANCE'], 'APP.KX.CONTRACTS': ['APP.KX.SUBSCRIPTIONS', 'APP.KX.CERTIFY', 'APP.KX.FINANCE'], 'APP.KX.CERTIFY': ['APP.KX.CONTRACTS', 'APP.KX.DOCUMENTS', 'APP.KX.HR'], 'APP.KX.MAINTENANCE': ['APP.KX.ASSETS', 'APP.KX.SERVICE', 'APP.KX.STOCK', 'APP.KX.LASER'], 'APP.KX.SERVICE': ['APP.KX.STOCK', 'APP.KX.PURCHASE', 'APP.KX.SALES'], 'APP.KX.PROJECTS': ['APP.KX.TIME', 'APP.KX.SALES', 'APP.KX.FINANCE'], 'APP.KX.RENTAL': ['APP.KX.INVENTORY', 'APP.KX.CONTRACTS', 'APP.KX.FINANCE'], 'APP.KX.SALES': ['APP.KX.SHOP', 'APP.KX.SHIPPING', 'APP.KX.PROJECTS', 'APP.KX.FINANCE'], 'APP.KX.BUILD': ['APP.KX.PURCHASE', 'APP.KX.HOME', 'APP.KX.FINANCE'], 'APP.KX.STOCK': ['APP.KX.PURCHASE', 'APP.KX.INVENTORY', 'APP.KX.SHOP'], 'APP.KX.INVENTORY': ['APP.KX.STOCK', 'APP.KX.ASSETS', 'APP.KX.RENTAL'], 'APP.KX.SHIPPING': ['APP.KX.SHOP', 'APP.KX.SALES', 'APP.KX.PURCHASE'], 'APP.KX.PURCHASE': ['APP.KX.STOCK', 'APP.KX.SHIPPING', 'APP.KX.FINANCE'], 'APP.KX.SHOP': ['APP.KX.SALES', 'APP.KX.STOCK', 'APP.KX.SHIPPING'], 'APP.KX.FINANCE': ['APP.KX.SUBSCRIPTIONS', 'APP.KX.PURCHASE', 'APP.KX.SALES', 'APP.KX.HOME'], 'APP.KX.PRINT3D': ['APP.KX.LASER', 'APP.KX.STOCK', 'APP.KX.SHOP'], 'APP.KX.LASER': ['APP.KX.PRINT3D', 'APP.KX.MAINTENANCE', 'APP.KX.STOCK'], 'APP.KX.HOBBY': ['APP.KX.GARDEN', 'APP.KX.FINANCE'], 'APP.KX.FOOD': ['APP.KX.HEALTH', 'APP.KX.PETS', 'APP.KX.FINANCE'], 'APP.KX.ENERGY': ['APP.KX.FINANCE|ENERGY', 'APP.KX.HOME'], 'APP.KX.TIME': ['APP.KX.PROJECTS', 'APP.KX.HR'], 'APP.KX.HR': ['APP.KX.TIME', 'APP.KX.CERTIFY', 'APP.KX.DOCUMENTS'] };
+    const KX_FIN_VIEWS = ['MOVEMENTS', 'BUDGET', 'OUTLOOK', 'ACCOUNTS', 'GOALS', 'REIMBURSE', 'CAPEX', 'CASE', 'ENERGY'];
+    function kxNavClosed() { try {
+        return new Set(JSON.parse(localStorage.getItem('kx.nav.closed') || '[]'));
+    }
+    catch {
+        return new Set();
+    } }
+    function kxNavSweep() {
+        const ins = document.querySelector('#inspector.open');
+        const hub = String(ins?.dataset.hubFull || '');
+        if (!ins || !hub)
+            return;
+        const root = ins.querySelector('[data-hub-root]');
+        if (!root)
+            return;
+        const tabsRow = root.querySelector('.kx-print3d-tabs,.kx-pu-tabs');
+        const isFin = hub === 'APP.KX.FINANCE';
+        const chips = tabsRow && !isFin ? Array.from(tabsRow.querySelectorAll('button')).filter(b => !b.classList.contains('icon-btn') && !Array.from(b.attributes).some(a => /addsec|add$|manual/.test(a.name))) : [];
+        const panels = Array.from(root.querySelectorAll('details.kx-pellets')).filter(p => p.querySelector(':scope > summary'));
+        const tree = (code) => document.querySelector(`[data-tree-hub="${code}"]`);
+        const rel = (KX_NAV_REL[hub] || []).filter(r => tree(r.split('|')[0]));
+        const finChip = (k) => root.querySelector(`[data-fin-tab="${k}"]`);
+        const finActive = isFin ? (root.querySelector('[data-fin-tab].active')?.dataset.finTab || '') : '';
+        if (chips.length < 2 && !panels.length && !rel.length && !isFin)
+            return;
+        const keyOf = (b) => { const a = Array.from(b.attributes).find(x => /^data-[a-z0-9]+-(tab|sec|space)$/.test(x.name)); return a ? a.value : ''; };
+        const warnOf = (p) => p.querySelectorAll('tr:not(.kx-spx-grp) .kx-warn').length;
+        const sig = [chips.map(b => keyOf(b) + ((b.classList.contains('active') || b.classList.contains('on')) ? '*' : '')).join(','), finActive, panels.map(p => (p.querySelector('summary')?.textContent || '') + warnOf(p)).join(','), rel.join(','), root.querySelectorAll('.kx-hubx-help li').length].join('|');
+        let nav = root.querySelector(':scope > [data-kxnav]');
+        if (nav && nav.dataset.sig === sig)
+            return;
+        if (!nav) {
+            nav = document.createElement('details');
+            nav.className = 'kx-nav';
+            nav.dataset.kxnav = '1'; /* phone: start folded (the hub content comes first), desktop: start open; the choice is remembered per hub */
+            const mob = window.innerWidth <= 760;
+            const st0 = kxNavClosed();
+            nav.open = mob ? st0.has('+' + hub) : !st0.has(hub);
+            root.insertAdjacentElement('afterbegin', nav);
+            nav.addEventListener('toggle', () => { const s = kxNavClosed(); const m = window.innerWidth <= 760; if (m) {
+                if (nav.open)
+                    s.add('+' + hub);
+                else
+                    s.delete('+' + hub);
+            }
+            else {
+                if (nav.open)
+                    s.delete(hub);
+                else
+                    s.add(hub);
+            } try {
+                localStorage.setItem('kx.nav.closed', JSON.stringify(Array.from(s)));
+            }
+            catch { } });
+        }
+        nav.dataset.sig = sig;
+        const helpLis = Array.from(root.querySelectorAll('.kx-hubx-help li')).map(li => String(li.textContent || ''));
+        const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+        const descOf = (label) => { const l = norm(label); if (!l)
+            return ''; const li = helpLis.find(t => { const h = norm(t.split(/\s[–-]\s/)[0]); return (` ${h} `).includes(` ${l} `) && h.length <= l.length + 15; }); return li && /\s[–-]\s/.test(li) ? li.split(/\s[–-]\s/).slice(1).join(' – ').trim() : ''; };
+        const split = (t) => { const m = t.trim().match(/^(\p{Extended_Pictographic}(?:\uFE0F)?|Σ)\s*(.*)$/u); return m ? [m[1], m[2]] : ['', t.trim()]; };
+        const tile = (attrs, icon, title, sub, cls, help, badge = '') => `<button type="button" class="kx-nav-tile ${cls}" ${attrs} title="${esc(help)}"><span class="kx-nav-ic">${icon && icon.charCodeAt(0) === 0 ? icon.slice(1) : esc(icon || '▸')}</span><span class="kx-nav-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${badge}</button>`;
+        const secTiles = isFin ? KX_FIN_VIEWS.map(k => tile(`data-kxnav-fin="${k}"`, split(TL('fin.tab.' + k))[0] || KX_NAV_ICON[k], split(TL('fin.tab.' + k))[1], TL('kxnav.fin.' + k), finActive === k ? 'on' : '', TL('kxnav.secHelp'))).join('') : chips.length >= 2 ? chips.map((b, i) => { const [ic, t0] = split(String(b.textContent || '')); const k = keyOf(b); const t = ic ? t0 : t0.replace(/\s*\p{Extended_Pictographic}\uFE0F?$/u, '') || t0; return tile(`data-kxnav-chip="${i}"`, ic || KX_NAV_ICON[k] || '▸', t, descOf(t), (b.classList.contains('active') || b.classList.contains('on')) ? 'on' : '', TL('kxnav.secHelp')); }).join('') : '';
+        const panTiles = panels.map((p, i) => { const [ic, t] = split(String(p.querySelector('summary')?.textContent || '')); const w = warnOf(p); return tile(`data-kxnav-panel="${i}"`, ic || '📊', t, '', '', TL('kxnav.panelHelp'), w ? `<span class="kx-nav-badge kx-warn">⚠ ${w}</span>` : `<span class="kx-nav-badge kx-ok">✓</span>`); }).join('');
+        const relTiles = rel.map(r => { const [code, tab] = r.split('|'); const tr = tree(code); const lab = String(tr.getAttribute('title') || tr.textContent || '').replace(/⋯/g, '').trim(); const icHtml = String(tr.querySelector('.ag-tree-ico')?.innerHTML || '').trim(); return tile(`data-kxnav-hub="${esc(code)}" data-kxnav-tab="${esc(tab || '')}"`, icHtml ? '\u0000' + icHtml : '↗', tab ? `${lab} › ${split(TL('fin.tab.' + tab))[1]}` : lab, '', 'rel', TL('kxnav.relHelp')); }).join('');
+        nav.innerHTML = `<summary>🧭 ${esc(TL('kxnav.title'))}</summary>${secTiles ? `<div class="kx-nav-sec"><div class="kx-nav-h">${esc(TL(isFin ? 'kxnav.finParts' : 'kxnav.parts'))}</div><div class="kx-nav-grid">${secTiles}</div></div>` : ''}${panTiles ? `<div class="kx-nav-sec"><div class="kx-nav-h">${esc(TL('kxnav.panels'))}</div><div class="kx-nav-grid">${panTiles}</div></div>` : ''}${relTiles ? `<div class="kx-nav-sec"><div class="kx-nav-h">${esc(TL('kxnav.rel'))}</div><div class="kx-nav-grid kx-nav-rel">${relTiles}</div></div>` : ''}`;
+        nav.querySelectorAll('[data-kxnav-chip]').forEach(b => b.onclick = () => { const c = chips[Number(b.dataset.kxnavChip)]; if (c && c.isConnected) {
+            c.click();
+            setTimeout(() => { root.querySelector('.kx-print3d-tabs,.kx-pu-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+        } });
+        nav.querySelectorAll('[data-kxnav-panel]').forEach(b => b.onclick = () => { const p = panels[Number(b.dataset.kxnavPanel)]; if (p && p.isConnected) {
+            p.open = true;
+            p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } });
+        nav.querySelectorAll('[data-kxnav-hub]').forEach(b => b.onclick = () => openHubAt(String(b.dataset.kxnavHub), String(b.dataset.kxnavTab || '') || undefined));
+        nav.querySelectorAll('[data-kxnav-fin]').forEach(b => b.onclick = async () => { const k = String(b.dataset.kxnavFin); let c = finChip(k); if (!c) { /* the sub-hubs live inside one area – leave the Σ summary for the first area first */
+            const sp = Array.from(root.querySelectorAll('[data-fin-space]')).find(x => x.dataset.finSpace !== '__SUM__');
+            sp?.click();
+            for (let i = 0; i < 30 && !(c = finChip(k)); i++)
+                await new Promise(r => setTimeout(r, 100));
+        } if (c) {
+            c.click();
+            setTimeout(() => finChip(k)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+        } });
+    }
     function kxHubMoreSweep() {
         document.querySelectorAll('#inspector.open [data-hub-issues]:not([data-kx-hubmore-done])').forEach(iss => {
             iss.dataset.kxHubmoreDone = '1';
@@ -4664,6 +4752,9 @@ var KXAPP;
         }
         catch { } try {
             kxBuildSweep();
+        }
+        catch { } try {
+            kxNavSweep();
         }
         catch { } try {
             kxHubxHelpSweep();
