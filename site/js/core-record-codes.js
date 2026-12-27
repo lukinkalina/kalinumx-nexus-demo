@@ -18,7 +18,7 @@ var KXRecordCodes;
         { type: 'APP.LASER.MACHINE', prefix: 'KXL' }, { type: 'APP.LASER.PROFILE', prefix: 'KXL' },
         { type: 'CORE.WEB.LINK', prefix: 'KXW' },
         { kind: 'TASK', prefix: 'KXU' }, { kind: 'CALENDAR_EVENT', prefix: 'KXE' }, { kind: 'ALARM', prefix: 'KXA' }, { kind: 'FILE', prefix: 'KXF' }, { kind: 'DOCUMENT', prefix: 'KXD' },
-        { ownerApp: 'APP.KX.TRACKWORK', prefix: 'KXK' }, { ownerApp: 'APP.KX.PRINT3D', prefix: 'K3D' }, { ownerApp: 'APP.KX.HOBBY', prefix: 'KHB' },
+        { ownerApp: 'APP.KX.TRACKWORK', prefix: 'KXK' }, { ownerApp: 'APP.KX.PRINT3D', prefix: 'K3D' }, { ownerApp: 'APP.KX.HOBBY', prefix: 'KHB' }, { ownerApp: 'APP.KX.EVENTS', prefix: 'KEV' },
         { kind: 'ENTITY', prefix: 'KXR' }
     ];
     const STORE = { ENTITY: 'entities', TASK: 'tasks', CALENDAR_EVENT: 'calendarEvents', ALARM: 'alarms', FILE: 'files', DOCUMENT: 'documents' };

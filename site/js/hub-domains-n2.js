@@ -1,4 +1,4 @@
-var KXContracts, KXHealth, KXCertify, KXWarranty, KXSubscriptions, KXGarden, KXAssets, KXMaintenance, KXService, KXProjects, KXHr, KXEnergy, KXRental, KXDocuments, KXFood, KXSales, KXBuild, KXStock, KXInventory, KXForms, KXGuide, KXShipping, KXPrint, KXGraphics;
+var KXContracts, KXHealth, KXCertify, KXWarranty, KXSubscriptions, KXGarden, KXAssets, KXMaintenance, KXService, KXProjects, KXHr, KXEnergy, KXRental, KXDocuments, KXFood, KXSales, KXBuild, KXStock, KXInventory, KXForms, KXGuide, KXShipping, KXPrint, KXGraphics, KXEvents;
 (function () {
     function make(o) {
         const S = o.subjectWord, I = o.itemWord;
@@ -152,6 +152,13 @@ var KXContracts, KXHealth, KXCertify, KXWarranty, KXSubscriptions, KXGarden, KXA
         fields: { name: name('Název', 'Název je povinný'), kind: E('Druh', GFX_KINDS, true), state: E('Stav', GFX_STATES), client: T('Klient', 120), format: T('Formát (SVG, PNG, PDF…)', 40), note: T('Poznámka', 500) },
         kinds: { DRAFT: 'Návrh', APPROVAL: 'Schválení', REVISION: 'Úpravy', EXPORT: 'Export pro výrobu', OTHER: 'Jiné' },
         subtitle: (d) => `${GFX_KINDS[d.kind] || d.kind} · ${GFX_STATES[d.state] || ''}${d.client ? ` · ${d.client}` : ''}` });
+    /* N2.6b+ (user: hub Akce a události – co zařídit, kdo co přinese, hosté s potvrzením účasti, rozpočet akce); texts from the i18n catalogue (loaded before this file) */
+    const ET = (k, fb) => globalThis.KXI18n?.UI?.[k]?.cs || fb;
+    const EVENT_KINDS = { PARTY: ET('evx.kind.PARTY', 'Party'), FAMILY: ET('evx.kind.FAMILY', 'Family event'), TRIP: ET('evx.kind.TRIP', 'Trip'), COMPANY: ET('evx.kind.COMPANY', 'Company event'), COURSE: ET('evx.kind.COURSE', 'Course / workshop'), OTHER: ET('evx.kind.OTHER', 'Other') };
+    KXEvents = make({ key: 'EVENTS', typeSuffix: 'EVENT', label: ET('evx.label', 'Events'), scopeTag: 'event', serviceKey: 'eventsDomain', listKey: 'events', prefix: 'evt', subjectWord: ET('evx.word', 'event'), subjectCap: ET('evx.cap', 'Event'), countWord: ET('evx.count', 'events'), placeholder: ET('evx.ph', 'e.g. Send invitations'), empty: ET('evx.empty', 'No events yet.'),
+        fields: { name: name(ET('evx.f.name', 'Name'), ET('evx.f.nameReq', 'Name is required')), kind: E(ET('evx.f.kind', 'Kind'), EVENT_KINDS, true), date: D(ET('evx.f.date', 'When')), place: T(ET('evx.f.place', 'Where'), 120), host: T(ET('evx.f.host', 'Organiser'), 120), note: T(ET('evx.f.note', 'Note'), 500) },
+        kinds: { PREP: ET('evx.k.PREP', 'Arrange by'), INVITE: ET('evx.k.INVITE', 'Invitations by'), RSVP: ET('evx.k.RSVP', 'Confirm attendance by'), PAYMENT: ET('evx.k.PAYMENT', 'Deposit / payment'), EVENT: ET('evx.k.EVENT', 'Event day'), OTHER: ET('evx.k.OTHER', 'Other') },
+        subtitle: (d) => `${EVENT_KINDS[d.kind] || d.kind}${d.date ? ` · ${String(d.date).slice(0, 10)}` : ''}${d.place ? ` · ${d.place}` : ''}` });
 })();
 /* N2.6b · KEYRON – password vault (user priority). Encryption ONLY in the browser: AES-GCM 256, key from the master password via PBKDF2-SHA256 (310 000 iterations).
    The master password is never stored; Core keeps only ciphertext. Owner-only access; AI / Kaira contexts are refused; auto-lock after 5 min idle and when the hub closes. */
