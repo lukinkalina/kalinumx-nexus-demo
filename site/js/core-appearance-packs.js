@@ -125,8 +125,8 @@ var KXAppearancePacks;
     const STATES = ['SUCCESS', 'WARNING', 'ERROR', 'RUNNING', 'PAUSED', 'DONE', 'OVERDUE'];
     const UI_ROLES = [...CORE_UI.map(x => 'ICON.UI.' + x), ...UI_EXTRA.filter(x => !CORE_UI.includes(x)).map(x => 'ICON.UI.' + x), ...STATES.map(x => 'ICON.STATE.' + x)];
     /* hubs announced before they are registered (accepted + stored as reserved until the hub exists) and accepted aliases from Icon Studio */
-    const RESERVED_HUB_ROLES = ['ICON.KX.NOTES'];
-    const ROLE_ALIASES = { 'ICON.KX.NOTEPAD': 'ICON.KX.NOTES', 'ICON.UI.NOTEPAD': 'ICON.UI.NOTES' };
+    const RESERVED_HUB_ROLES = [];
+    /* N2.6b: the Notes hub slot is ICON.KX.NOTEPAD (as Icon Studio names it); the older ICON.KX.NOTES is accepted as an alias of it */ const ROLE_ALIASES = { 'ICON.KX.NOTES': 'ICON.KX.NOTEPAD', 'ICON.UI.NOTEPAD': 'ICON.UI.NOTES' };
     const PLACED_UI = new Set(CORE_UI.map(x => 'ICON.UI.' + x)); // shown in the UI today (others are stored, reserved for upcoming placements)
     const ICON_MIME = { webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' };
     const MAX_ICON = 600 * 1024, MAX_PACK = 16 * 1024 * 1024, PTYPE = 'CORE.APPEARANCE.ICON_PACK';
