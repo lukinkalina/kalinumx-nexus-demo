@@ -2492,3 +2492,13 @@ html body [data-evxlist] .kx-ok{color:#5aa9ff;font-weight:700}html body [data-ev
 [data-evxlist] input[data-evx-f=who]{width:120px;flex:0 0 120px}[data-evxlist] li input[type=number]{width:84px;flex:0 0 84px}[data-evxlist] input[data-evx-f=count]{width:56px;flex:0 0 56px}[data-evxlist] button.kx-evx-rsvp{min-width:88px;flex:0 0 auto}[data-evxlist] li button{flex:0 0 auto}
 @media (max-width:760px){[data-evxlist] .kx-evx-grid{grid-template-columns:1fr}[data-evxlist] ul.kx-evx-list li{flex-wrap:wrap}}
 @media (max-width:760px){[data-evxlist] ul.kx-evx-list li{flex-wrap:nowrap}[data-evxlist] input[data-evx-f=who]{flex:0 1 104px;width:104px;min-width:70px}[data-evxlist] li input[type=number]{flex:0 1 76px;width:76px;min-width:56px}}
+[data-kxnav-tile]{font:inherit}
+/* N2.6b+ question card inside the hub window (Proč · Jak · Na co) */
+.kx-ask-wrap{position:fixed;inset:0;z-index:200600;display:grid;place-items:center;background:rgba(0,0,0,.45)}
+.kx-ask{max-width:460px;width:calc(100% - 32px);padding:16px 18px;border-radius:14px;background:#0b0f16;border:1px solid color-mix(in srgb,var(--kx-t1,#d6b25e) 55%,transparent);box-shadow:0 24px 60px rgba(0,0,0,.7);display:grid;gap:10px}
+.kx-ask>b{font-family:Cinzel,Georgia,serif;font-size:17px;color:var(--text,#f3e3bd);line-height:1.3}
+.kx-ask dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;line-height:1.4}.kx-ask dt{font-weight:700;color:var(--kx-t1,#d6b25e)}.kx-ask dd{margin:0;color:#ddd3bc}
+.kx-ask input{min-height:38px;width:100%}.kx-ask-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+html[data-kx-scheme="light"] body .kx-ask{background:#fff;border-color:#d9c48a;box-shadow:0 20px 50px rgba(0,0,0,.25)}html[data-kx-scheme="light"] body .kx-ask>b{color:#1d1d1f}html[data-kx-scheme="light"] body .kx-ask dd{color:#33363b}html[data-kx-scheme="light"] body .kx-ask dt{color:#7a5a12}
+#inspector .kx-ask-wrap,body>.kx-ask-wrap{position:fixed !important;inset:0 !important;z-index:200600 !important;display:grid !important;place-items:center !important;background:rgba(0,0,0,.45) !important;margin:0 !important;padding:0 !important;max-width:none !important;width:auto !important;border:0 !important}
+#inspector .kx-ask-wrap>.kx-ask,body>.kx-ask-wrap>.kx-ask{max-width:460px !important;width:calc(100% - 32px) !important;margin:0 !important}

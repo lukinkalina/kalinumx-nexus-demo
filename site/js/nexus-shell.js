@@ -2158,7 +2158,7 @@ var KXAPP;
                 }
                 draw();
             };
-            box.querySelectorAll('[data-en-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('en.delQ')))
+            box.querySelectorAll('[data-en-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.en.del', {}, { danger: true, ok: TL('ask.del') })) === null)
                 return; try {
                 const cur = await runtime.entities.get(String(b.dataset.enDel));
                 if (cur)
@@ -2406,7 +2406,7 @@ var KXAPP;
                 }
                 void draw();
             });
-            box.querySelectorAll('[data-fu-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('fuel.delQ')))
+            box.querySelectorAll('[data-fu-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.fuel.del', {}, { danger: true, ok: TL('ask.del') })) === null)
                 return; try {
                 const cur = await runtime.entities.get(String(b.dataset.fuDel));
                 if (cur)
@@ -2504,7 +2504,7 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-pfd-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('pet.setQ')); if (v === null)
+            box.querySelectorAll('[data-pfd-set]').forEach(b => b.onclick = async () => { const v = (await kxAsk('ask.pet.set', {}, { input: { type: 'number', ph: 'kg' } })); if (v === null)
                 return; const kg = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(kg) || kg < 0)
                 return; const { feeds: F } = await load(); const f = F[Number(b.dataset.pfdSet)]; if (!f)
                 return; f.log = [...(f.log || []), { date: new Date().toISOString(), kg, kind: 'SET' }].slice(-300); try {
@@ -2513,7 +2513,7 @@ var KXAPP;
             catch (er) {
                 toast(String(er?.message || er));
             } void draw(); });
-            box.querySelectorAll('[data-pfd-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('pet.delQ')))
+            box.querySelectorAll('[data-pfd-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.pet.del', {}, { danger: true, ok: TL('ask.remove') })) === null)
                 return; const { feeds: F } = await load(); F.splice(Number(b.dataset.pfdDel), 1); try {
                 await save(F);
             }
@@ -2635,7 +2635,7 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-md-set]').forEach(b => b.onclick = async () => { const v = prompt(TL('med.setQ')); if (v === null)
+            box.querySelectorAll('[data-md-set]').forEach(b => b.onclick = async () => { const v = (await kxAsk('ask.med.set', {}, { input: { type: 'number', ph: TL('ask.pcs') } })); if (v === null)
                 return; const n = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(n) || n < 0)
                 return; const { meds: M } = await load(); const m = M[Number(b.dataset.mdSet)]; if (!m)
                 return; m.log = [...(m.log || []), { date: new Date().toISOString(), n, kind: 'SET' }].slice(-300); await remind(m); try {
@@ -2644,7 +2644,7 @@ var KXAPP;
             catch (er) {
                 toast(String(er?.message || er));
             } void draw(); });
-            box.querySelectorAll('[data-md-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('med.delQ')))
+            box.querySelectorAll('[data-md-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.med.del', {}, { danger: true, ok: TL('ask.remove') })) === null)
                 return; const { meds: M } = await load(); const m = M[Number(b.dataset.mdDel)]; if (m?.taskId)
                 await runtime.actions.invoke('ACTION.CORE.TASK.COMPLETE', { id: m.taskId }, { ...lyCtx(), permissions: ['CORE.TASK.EDIT'] }).catch(() => { }); M.splice(Number(b.dataset.mdDel), 1); try {
                 await save(M);
@@ -2725,7 +2725,7 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-gr-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gr.delQ')))
+            box.querySelectorAll('[data-gr-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.gr.del', {}, { danger: true, ok: TL('ask.del') })) === null)
                 return; const { list: L } = await load(); try {
                 await save(L.filter((x) => x.id !== b.dataset.grDel));
             }
@@ -2813,7 +2813,7 @@ var KXAPP;
                 }
                 void draw();
             };
-            box.querySelectorAll('[data-ghv-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('gd.delQ')))
+            box.querySelectorAll('[data-ghv-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.gd.del', {}, { danger: true, ok: TL('ask.del') })) === null)
                 return; const { log: L } = await load(); try {
                 await save(L.filter((x) => x.id !== b.dataset.ghvDel));
             }
@@ -3189,7 +3189,7 @@ var KXAPP;
             box.querySelector('[data-mxl-sel]').onchange = e => { sel = String(e.target.value); void draw(); };
             box.querySelector('[data-mxl-add]').onclick = async () => {
                 const hours = num('hours');
-                if (hours && hoursNow && hours < hoursNow && !confirm(TL('mxl.lessQ').replace('{n}', nf(hoursNow)))) {
+                if (hours && hoursNow && hours < hoursNow && (await kxAsk('ask.mxl.less', { n: nf(hoursNow) }, { ok: TL('ask.write') })) === null) {
                     return;
                 }
                 const date = String(g('date').value || new Date().toISOString().slice(0, 10));
@@ -3228,7 +3228,7 @@ var KXAPP;
             catch (er) {
                 toast(String(er?.message || er));
             } void draw(); });
-            box.querySelectorAll('[data-mxl-del]').forEach(b => b.onclick = async () => { if (!confirm(TL('mxl.delQ')))
+            box.querySelectorAll('[data-mxl-del]').forEach(b => b.onclick = async () => { if ((await kxAsk('ask.mxl.del', {}, { danger: true, ok: TL('ask.del') })) === null)
                 return; try {
                 await save({ log: log.filter((x) => x.id !== b.dataset.mxlDel) });
             }
@@ -3461,8 +3461,8 @@ var KXAPP;
                 const pb = tr.querySelector('[data-rlx-pay]');
                 if (pb)
                     pb.onclick = async () => {
-                        const income = x.kind === 'RENTING_OUT'; /* native confirm: an overlay outside the inspector would count as an outside click and close the hub */
-                        if (!confirm(TL('rlx.payT') + '\n' + TL(income ? 'rlx.payQin' : 'rlx.payQout').replace('{a}', kc(x.price)).replace('{n}', nm(x.r))))
+                        const income = x.kind === 'RENTING_OUT';
+                        if ((await kxAsk(income ? 'ask.rlx.payIn' : 'ask.rlx.payOut', { a: kc(x.price), n: nm(x.r) }, { ok: TL('ask.write') })) === null)
                             return;
                         pb.setAttribute('disabled', '');
                         try {
@@ -3571,7 +3571,7 @@ var KXAPP;
                 if (fb)
                     fb.onclick = async () => {
                         const amount = x.cust ? x.price : x.parts + x.work;
-                        if (!confirm(TL(x.cust ? 'srx.finQin' : 'srx.finQout').replace('{a}', kc(amount)).replace('{n}', nm(x.r))))
+                        if ((await kxAsk(x.cust ? 'ask.srx.finIn' : 'ask.srx.finOut', { a: kc(amount), n: nm(x.r) }, { ok: TL('ask.write') })) === null)
                             return;
                         fb.setAttribute('disabled', '');
                         try {
@@ -3709,7 +3709,7 @@ var KXAPP;
                         const e = x.log[x.log.length - 1];
                         if (!e)
                             return;
-                        if (!confirm(TL('pjx.undoQ') + (e.fin ? '\n' + TL('pjx.undoFin') : '')))
+                        if ((await kxAsk(e.fin ? 'ask.pjx.undoFin' : 'ask.pjx.undo', {}, { danger: true, ok: TL('ask.del') })) === null)
                             return;
                         ub.setAttribute('disabled', '');
                         try {
@@ -3821,7 +3821,7 @@ var KXAPP;
                 const pb = tr.querySelector('[data-csx-paid]');
                 if (pb)
                     pb.onclick = async () => {
-                        const v = prompt(TL('csx.paidQ').replace('{n}', nm(x.r)), '');
+                        const v = (await kxAsk('ask.csx.paid', { n: nm(x.r) }, { ok: TL('ask.paidOk'), input: { type: 'number', ph: TL('viz.czk') } }));
                         if (v === null)
                             return;
                         const amount = Math.max(0, parseFloat(String(v).replace(/\s/g, '').replace(',', '.')) || 0);
@@ -3935,7 +3935,7 @@ var KXAPP;
                 const pb = tr.querySelector('[data-pux-pay]');
                 if (pb)
                     pb.onclick = async () => {
-                        if (!confirm(TL('pux.payQ').replace('{a}', kc(x.amount)).replace('{n}', nm(x.r)).replace('{s}', x.sup || '–')))
+                        if ((await kxAsk('ask.pux.pay', { a: kc(x.amount), n: nm(x.r), s: x.sup || '–' }, { ok: TL('ask.payOk') })) === null)
                             return;
                         pb.setAttribute('disabled', '');
                         try {
@@ -3964,7 +3964,7 @@ var KXAPP;
                     };
                 const ub = tr.querySelector('[data-pux-unpay]');
                 if (ub)
-                    ub.onclick = async () => { if (!confirm(TL('pux.unpayQ')))
+                    ub.onclick = async () => { if ((await kxAsk('ask.pux.unpay', {}, { danger: true, ok: TL('ask.unpayOk') })) === null)
                         return; ub.setAttribute('disabled', ''); try {
                         const cur = await runtime.entities.get('PUX.PAY.' + id).catch(() => null);
                         if (cur?.data?.mv) {
@@ -4052,7 +4052,7 @@ var KXAPP;
                     const sign = Number(b.dataset.stxMv);
                     const base = Number.isFinite(x.a) ? x.a : 0;
                     const next = base + sign * q;
-                    if (next < 0 && !confirm(TL('stx.negQ').replace('{n}', fmtN(base) + (x.unit ? ' ' + x.unit : ''))))
+                    if (next < 0 && (await kxAsk('ask.stx.neg', { n: fmtN(base) + (x.unit ? ' ' + x.unit : '') }, { danger: true, ok: TL('ask.write') })) === null)
                         return;
                     b.setAttribute('disabled', '');
                     try {
@@ -4068,7 +4068,7 @@ var KXAPP;
                 const ub = tr.querySelector('[data-stx-undo]');
                 if (ub)
                     ub.onclick = async () => { const e = x.log[x.log.length - 1]; if (!e)
-                        return; if (!confirm(TL('stx.undoQ').replace('{n}', fmtN(+e.before) + (x.unit ? ' ' + x.unit : ''))))
+                        return; if ((await kxAsk('ask.stx.undo', { n: fmtN(+e.before) + (x.unit ? ' ' + x.unit : '') }, { ok: TL('ask.undoOk') })) === null)
                         return; ub.setAttribute('disabled', ''); try {
                         await setAmount(+e.before);
                         await saveI(d => ({ ...d, log: d.log.slice(0, -1) }));
@@ -4082,7 +4082,7 @@ var KXAPP;
                     ob.onclick = async () => {
                         const q = x.reorder > 0 ? x.reorder : Math.max(1, (Number.isFinite(x.mn) ? x.mn * 2 : 1) - (Number.isFinite(x.a) ? x.a : 0));
                         const total = Math.round(q * x.price);
-                        if (!confirm(TL('stx.orderQ').replace('{q}', fmtN(q) + (x.unit ? ' ' + x.unit : '')).replace('{n}', nm(x.r)).replace('{s}', String(x.r.data?.supplier || '–')) + (total ? '\n' + TL('stx.orderSum').replace('{a}', kc(total)) : '')))
+                        if ((await kxAsk(total ? 'ask.stx.orderSum' : 'ask.stx.order', { q: fmtN(q) + (x.unit ? ' ' + x.unit : ''), n: nm(x.r), s: String(x.r.data?.supplier || '–'), a: kc(total) }, { ok: TL('ask.orderOk') })) === null)
                             return;
                         ob.setAttribute('disabled', '');
                         try {
@@ -4176,14 +4176,14 @@ var KXAPP;
                 st.onclick = () => { setRun({ id: 'R' + Date.now(), startedAt: new Date().toISOString() }); toast(TL('ivx.started')); void draw(); };
             const cn = box.querySelector('[data-ivx-cancel]');
             if (cn)
-                cn.onclick = () => { if (!confirm(TL('ivx.cancelQ')))
+                cn.onclick = async () => { if ((await kxAsk('ask.ivx.cancel', {}, { danger: true, ok: TL('ask.cancelRun') })) === null)
                     return; setRun(null); void draw(); };
             const saveC = (x, f) => { Q = Q.then(async () => { const id = x.r.id; const cur = await runtime.entities.get('IVX.CHK.' + id).catch(() => null); const d1 = f({ ...(cur?.data || { pieceId: id }) }); await runtime.entities.save(cur ? { ...cur, expectedRevision: cur.revision, data: d1 } : { id: 'IVX.CHK.' + id, type: 'IVX.CHK', ownerApp: 'APP.KX.INVENTORY', schema: 'KX.IVX.CHK/1', spaceIds: x.r.spaceIds || [], data: d1 }, IC()); }); return Q; };
             const fin = box.querySelector('[data-ivx-finish]');
             if (fin)
                 fin.onclick = async () => {
                     const left = rows.filter(x => !x.rs).length;
-                    if (!confirm(TL('ivx.finishQ').replace('{f}', String(found)).replace('{m}', String(miss)) + (left ? '\n' + TL('ivx.finishLeft').replace('{n}', String(left)) : '')))
+                    if ((await kxAsk(left ? 'ask.ivx.finishLeft' : 'ask.ivx.finish', { f: found, m: miss, n: left }, { ok: TL('ask.finishOk') })) === null)
                         return;
                     fin.setAttribute('disabled', '');
                     const now = new Date().toISOString();
@@ -4217,7 +4217,7 @@ var KXAPP;
                 catch (er) {
                     toast(String(er?.message || er));
                 } void draw(); });
-                const upd = async (field, qKey) => { /* native prompt: an overlay outside the inspector would close the hub */ const v = prompt(TL(qKey).replace('{n}', nm(x.r)), String(x.r.data?.[field] || '')); if (v === null)
+                const upd = async (field, qKey) => { const v = await kxAsk(qKey, { n: nm(x.r) }, { ok: TL('ask.saveOk'), input: { value: String(x.r.data?.[field] || '') } }); if (v === null)
                     return; try {
                     const r = await runtime.entities.get(id);
                     await runtime.actions.invoke('ACTION.INVENTORY.PIECE.UPDATE', { id, expectedRevision: r.revision, [field]: v.trim().slice(0, 80) }, IC());
@@ -4228,10 +4228,10 @@ var KXAPP;
                 } void draw(); };
                 const hb = tr.querySelector('[data-ivx-hand]');
                 if (hb)
-                    hb.onclick = () => void upd('holder', 'ivx.handQ');
+                    hb.onclick = () => void upd('holder', 'ask.ivx.hand');
                 const mb = tr.querySelector('[data-ivx-move]');
                 if (mb)
-                    mb.onclick = () => void upd('place', 'ivx.moveQ');
+                    mb.onclick = () => void upd('place', 'ask.ivx.move');
                 const cb = tr.querySelector('[data-ivx-check]');
                 if (cb)
                     cb.onclick = async () => { cb.setAttribute('disabled', ''); try {
@@ -4357,7 +4357,7 @@ var KXAPP;
                         d.stages[i][f] = v; return d; }).then(redraw); });
                     const dl2 = tr.querySelector('[data-bsx-del]');
                     if (dl2)
-                        dl2.onclick = () => { const s = x.st[i]; if (!confirm(TL('bsx.delQ').replace('{n}', String(s?.name || ''))))
+                        dl2.onclick = async () => { const s = x.st[i]; if ((await kxAsk('ask.bsx.del', { n: String(s?.name || '') }, { danger: true, ok: TL('ask.del') })) === null)
                             return; openSites.add(id); void saveP(d => ({ ...d, stages: d.stages.filter((_, j) => j !== i) })).then(redraw); };
                     const fb = tr.querySelector('[data-bsx-fin]');
                     if (fb)
@@ -4365,7 +4365,7 @@ var KXAPP;
                             const s = x.st[i];
                             if (!s || !(s.actual > 0))
                                 return;
-                            if (!confirm(TL('bsx.finQ').replace('{a}', kc(s.actual)).replace('{n}', s.name)))
+                            if ((await kxAsk('ask.bsx.fin', { a: kc(s.actual), n: s.name }, { ok: TL('ask.write') })) === null)
                                 return;
                             fb.setAttribute('disabled', '');
                             openSites.add(id);
@@ -4491,7 +4491,7 @@ var KXAPP;
         const descOf = (label) => { const l = norm(label); if (!l)
             return ''; const li = helpLis.find(t => { const h = norm(t.split(/\s[–-]\s/)[0]); return (` ${h} `).includes(` ${l} `) && h.length <= l.length + 15; }); return li && /\s[–-]\s/.test(li) ? li.split(/\s[–-]\s/).slice(1).join(' – ').trim() : ''; };
         const split = (t) => { const m = t.trim().match(/^(\p{Extended_Pictographic}(?:\uFE0F)?|Σ)\s*(.*)$/u); return m ? [m[1], m[2]] : ['', t.trim()]; };
-        const tile = (attrs, icon, title, sub, cls, help, badge = '') => `<button type="button" class="kx-nav-tile ${cls}" ${attrs} title="${esc(help)}"><span class="kx-nav-ic">${icon && icon.charCodeAt(0) === 0 ? icon.slice(1) : esc(icon || '▸')}</span><span class="kx-nav-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${badge}</button>`;
+        const tile = (attrs, icon, title, sub, cls, help, badge = '') => `<button type="button" class="kx-nav-tile ${cls}" data-kxnav-tile ${attrs} title="${esc(help)}"><span class="kx-nav-ic">${icon && icon.charCodeAt(0) === 0 ? icon.slice(1) : esc(icon || '▸')}</span><span class="kx-nav-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${badge}</button>`;
         const secTiles = isFin ? KX_FIN_VIEWS.map(k => tile(`data-kxnav-fin="${k}"`, split(TL('fin.tab.' + k))[0] || KX_NAV_ICON[k], split(TL('fin.tab.' + k))[1], TL('kxnav.fin.' + k), finActive === k ? 'on' : '', TL('kxnav.secHelp'))).join('') : chips.length >= 2 ? chips.map((b, i) => { const [ic, t0] = split(String(b.textContent || '')); const k = keyOf(b); const t = ic ? t0 : t0.replace(/\s*\p{Extended_Pictographic}\uFE0F?$/u, '') || t0; return tile(`data-kxnav-chip="${i}"`, ic || KX_NAV_ICON[k] || '▸', t, descOf(t), (b.classList.contains('active') || b.classList.contains('on')) ? 'on' : '', TL('kxnav.secHelp')); }).join('') : '';
         const panTiles = panels.map((p, i) => { const [ic, t] = split(String(p.querySelector('summary')?.textContent || '')); const w = warnOf(p); return tile(`data-kxnav-panel="${i}"`, ic || '📊', t, '', '', TL('kxnav.panelHelp'), w ? `<span class="kx-nav-badge kx-warn">⚠ ${w}</span>` : `<span class="kx-nav-badge kx-ok">✓</span>`); }).join('');
         const relTiles = rel.map(r => { const [code, tab] = r.split('|'); const tr = tree(code); const lab = String(tr.getAttribute('title') || tr.textContent || '').replace(/⋯/g, '').trim(); const icHtml = String(tr.querySelector('.ag-tree-ico')?.innerHTML || '').trim(); return tile(`data-kxnav-hub="${esc(code)}" data-kxnav-tab="${esc(tab || '')}"`, icHtml ? '\u0000' + icHtml : '↗', tab ? `${lab} › ${split(TL('fin.tab.' + tab))[1]}` : lab, '', 'rel', TL('kxnav.relHelp')); }).join('');
@@ -4616,14 +4616,14 @@ var KXAPP;
                         d[k][i][f] = v; return d; }).then(redraw); });
                     const dl = li.querySelector('[data-evx-del]');
                     if (dl)
-                        dl.onclick = () => { if (!confirm(TL('evx.delQ').replace('{n}', String(item?.name || ''))))
+                        dl.onclick = async () => { if ((await kxAsk('ask.evx.del', { n: String(item?.name || '') }, { danger: true, ok: TL('ask.del') })) === null)
                             return; void saveP(d => ({ ...d, [k]: d[k].filter((_, j) => j !== i) })).then(redraw); };
                     const fb = li.querySelector('[data-evx-fin]');
                     if (fb)
                         fb.onclick = async () => {
                             if (!item || !(item.actual > 0))
                                 return;
-                            if (!confirm(TL('evx.finQ').replace('{a}', kc(item.actual)).replace('{n}', item.name)))
+                            if ((await kxAsk('ask.evx.fin', { a: kc(item.actual), n: item.name }, { ok: TL('ask.write') })) === null)
                                 return;
                             fb.setAttribute('disabled', '');
                             try {
@@ -6476,6 +6476,39 @@ var KXAPP;
     document.addEventListener('scroll', (e) => { if (agComboOpen && !e.target?.closest?.('.ag-combo-panel'))
         agComboClose(); }, true);
     /* N2.6b (user: quick, nicely confirmed actions): an in-app confirm (title, sentence, gold / red button, Enter / Esc) – above windows */
+    /* N2.6b+ (CLAUDE.md: no new alert / confirm / prompt; every question says PROČ · JAK · NA CO): one in-app question card for the hub overviews.
+       It is mounted INSIDE the open hub window (#inspector), so a click on it is not an "outside click" that would close the hub.
+       q = TL prefix: q+'.q' question, q+'.why', q+'.how', q+'.fx' (1 short sentence each); vars replace {x} in all four. */
+    function kxAsk(q, vars = {}, o = {}) {
+        return new Promise(res => {
+            const fill = (t) => Object.keys(vars).reduce((s, k) => s.split('{' + k + '}').join(String(vars[k])), t);
+            const host = document.querySelector('#inspector.open') || document.body;
+            const w = document.createElement('div');
+            w.className = 'kx-ask-wrap';
+            w.dataset.kxAsk = '1';
+            w.innerHTML = `<div class="kx-ask" role="alertdialog" aria-modal="true" aria-labelledby="kxAskQ"><b id="kxAskQ">${esc(fill(TL(q + '.q')))}</b><dl><dt>${esc(TL('ask.why'))}</dt><dd>${esc(fill(TL(q + '.why')))}</dd><dt>${esc(TL('ask.how'))}</dt><dd>${esc(fill(TL(q + '.how')))}</dd><dt>${esc(TL('ask.fx'))}</dt><dd>${esc(fill(TL(q + '.fx')))}</dd></dl>${o.input ? `<input data-kx-ask-in type="${esc(o.input.type || 'text')}" value="${esc(o.input.value || '')}" placeholder="${esc(o.input.ph || '')}" aria-label="${esc(fill(TL(q + '.q')))}">` : ''}<div class="kx-ask-btns"><button type="button" class="btn ${o.danger ? 'danger' : ''}" data-kx-ask-ok title="${esc(TL('ask.okHelp'))}">${esc(o.ok || TL('ask.ok'))}</button><button type="button" class="btn ghost" data-kx-ask-no title="${esc(TL('ask.noHelp'))}">${esc(TL('vault.cancel'))}</button></div></div>`;
+            host.appendChild(w);
+            const inp = w.querySelector('[data-kx-ask-in]');
+            const done = (v) => { w.remove(); document.removeEventListener('keydown', key, true); res(v); };
+            const ok = () => done(inp ? String(inp.value) : 'ok');
+            const key = (e) => { if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                done(null);
+            }
+            else if (e.key === 'Enter' && !o.danger) {
+                e.preventDefault();
+                e.stopPropagation();
+                ok();
+            } };
+            document.addEventListener('keydown', key, true);
+            w.querySelector('[data-kx-ask-ok]').onclick = ok;
+            w.querySelector('[data-kx-ask-no]').onclick = () => done(null);
+            w.addEventListener('mousedown', (e) => { e.stopPropagation(); if (e.target === w)
+                done(null); });
+            setTimeout(() => (inp || w.querySelector(o.danger ? '[data-kx-ask-no]' : '[data-kx-ask-ok]'))?.focus(), 0);
+        });
+    }
     function agConfirm(title, text, ok, danger = false) {
         return new Promise(res => {
             const w = document.createElement('div');
@@ -15270,7 +15303,7 @@ var KXAPP;
         for (const c of Array.from(ins.children)) {
             if (c === first)
                 break;
-            if (c === head || c.classList.contains('kx-hub-admin'))
+            if (c === head || c.classList.contains('kx-hub-admin') || c.dataset?.kxAsk)
                 continue;
             move.push(c);
         }
@@ -15279,7 +15312,7 @@ var KXAPP;
         let after = hubRootEl ? hubRootEl.nextElementSibling : null;
         while (after) {
             const nx = after.nextElementSibling;
-            if (!after.matches('[data-hub-insights],[data-hub-insights-fold],.kx-hub-admin'))
+            if (!after.matches('[data-hub-insights],[data-hub-insights-fold],.kx-hub-admin,[data-kx-ask]'))
                 move.push(after);
             after = nx;
         }
@@ -15291,7 +15324,7 @@ var KXAPP;
             obs.disconnect();
             return;
         } for (const c of Array.from(ins.children)) {
-            if (c === adm || c === head || c === first || c === first.nextElementSibling || c.matches('[data-hub-insights],[data-hub-insights-fold],.kx-hub-admin'))
+            if (c === adm || c === head || c === first || c === first.nextElementSibling || c.matches('[data-hub-insights],[data-hub-insights-fold],.kx-hub-admin,[data-kx-ask]'))
                 continue;
             if (c.compareDocumentPosition(adm) & Node.DOCUMENT_POSITION_PRECEDING)
                 adm.appendChild(c);
